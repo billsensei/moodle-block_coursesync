@@ -688,8 +688,9 @@ class marks_pull {
         }
 
         // The source has changed. If what is here is exactly what the earlier
-        // pull wrote, it can be replaced; if anyone has touched it, it stays.
-        return $here === $ledger->localfingerprint
+        // pull wrote, it can be replaced; if anyone has touched it, it stays. A
+        // marker here writing their own comment has touched it.
+        return $here === $ledger->localfingerprint && !marks::has_marker_comment((int) $local->id)
             ? [grade_pull_result::UPDATE, null]
             : [grade_pull_result::CONFLICT, 'markreasonchanged'];
     }

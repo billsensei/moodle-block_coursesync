@@ -186,7 +186,8 @@ decision. Each direction has its own switch, in the same settings page:
 
 What it brings: the mark for each student's latest handed-in attempt, as a real
 assignment grade (so the grader screen and the gradebook agree), with the
-teacher's written comment. It does not need submissions to be pulled first. It
+teacher's written comment (the overall one; from Moodle 5.3, markers' own
+comments stay where they are). It does not need submissions to be pulled first. It
 takes over from grade sync for an assignment: a grade-sync override nobody has
 touched is removed, and grade sync then leaves that student alone. Never over a
 mark that is already there. The same warning as for grades applies: check that

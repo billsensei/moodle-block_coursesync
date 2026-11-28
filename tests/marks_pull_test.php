@@ -228,7 +228,9 @@ final class marks_pull_test extends advanced_testcase {
         global $DB;
 
         $grade = $this->grade_here();
-        $text = $grade ? $DB->get_field('assignfeedback_comments', 'commenttext', ['grade' => $grade->id]) : false;
+        $text = $grade
+            ? $DB->get_field('assignfeedback_comments', 'commenttext', marks::overall_comment((int) $grade->id))
+            : false;
 
         return $text === false ? null : $text;
     }
@@ -1147,5 +1149,174 @@ final class marks_pull_test extends advanced_testcase {
 
         $this->assertSame(0, $DB->count_records('block_coursesync_mark'));
         $this->assertNull($this->grade_here());
+    }
+
+    /**
+     * On Moodle 5.3 a marker's own comment never travels: the overall one does.
+     */
+    public function test_only_the_overall_comment_travels(): void {
+        [$source, $copy] = $this->marked_in_two_places();
+        $this->marker_comments($source, 'A marker wrote this');
+        $this->give_mark($source, $this->sam, 70, 'The overall comment');
+        $this->release($source);
+
+        $this->assertSame(grade_pull_result::ADD, $this->only_entry($this->pull())->outcome);
+
+        $this->assertSame(['overall' => 'The overall comment'], $this->comment_rows($copy));
+        $this->assertSame(grade_pull_result::SAME, $this->only_entry($this->pull())->outcome);
+    }
+
+    /**
+     * A marker's comment here counts as a mark here: nothing is written over
+     * their work, and nothing is released.
+     */
+    public function test_a_markers_comment_here_keeps_the_mark(): void {
+        global $DB;
+
+        [$source, $copy] = $this->marked_in_two_places();
+        $this->give_mark($source, $this->sam, 70, 'The overall comment');
+        $this->release($source);
+        $this->marker_comments($copy, 'Still being marked here');
+
+        $entry = $this->only_entry($this->pull());
+
+        $this->assertSame(grade_pull_result::CONFLICT, $entry->outcome);
+        $this->assertSame('markreasonexists', $entry->reason);
+        $this->assertSame(['marker' => 'Still being marked here'], $this->comment_rows($copy));
+        $this->assertNotSame(marks::STATE_RELEASED, (string) $DB->get_field('assign_user_flags', 'workflowstate', [
+            'assignment' => $copy->id,
+            'userid' => $this->sam->id,
+        ]));
+    }
+
+    /**
+     * A marker who comments here after a pull has touched the mark, so a change
+     * on the source no longer replaces it.
+     */
+    public function test_a_marker_comment_after_a_pull_keeps_the_mark(): void {
+        [$source, $copy] = $this->marked_in_two_places();
+        $this->give_mark($source, $this->sam, 70, 'First');
+        $this->release($source);
+        $this->pull();
+
+        $this->marker_comments($copy, 'A second opinion');
+        $this->give_mark($source, $this->sam, 75, 'Second');
+
+        $entry = $this->only_entry($this->pull());
+
+        $this->assertSame(grade_pull_result::CONFLICT, $entry->outcome);
+        $this->assertSame('markreasonchanged', $entry->reason);
+        $this->assertSame(['overall' => 'First', 'marker' => 'A second opinion'], $this->comment_rows($copy));
+    }
+
+    /**
+     * Writing and rewriting a mark leaves a marker's row where it is, such as
+     * one whose comment the marker has since emptied.
+     */
+    public function test_writing_leaves_a_markers_row_in_place(): void {
+        [$source, $copy] = $this->marked_in_two_places();
+        $this->marker_comments($copy, 'Thought better of this');
+        $this->marker_comments($copy, '');
+        $this->give_mark($source, $this->sam, 70, 'First');
+        $this->release($source);
+
+        $this->assertSame(grade_pull_result::ADD, $this->only_entry($this->pull())->outcome);
+        $this->assertSame(['marker' => '', 'overall' => 'First'], $this->comment_rows($copy));
+
+        $this->give_mark($source, $this->sam, 75, 'Second');
+
+        $this->assertSame(grade_pull_result::UPDATE, $this->only_entry($this->pull())->outcome);
+        $this->assertSame(['marker' => '', 'overall' => 'Second'], $this->comment_rows($copy));
+    }
+
+    /**
+     * An assignment on each side that uses markers, which only Moodle 5.3 and
+     * later give comments of their own. Skips the test before that.
+     *
+     * @return \stdClass[] the source's module and the copy here
+     */
+    protected function marked_in_two_places(): array {
+        global $DB;
+
+        if (!$DB->get_manager()->field_exists('assignfeedback_comments', 'mark')) {
+            $this->markTestSkipped('Markers have no comments of their own before Moodle 5.3.');
+        }
+
+        $settings = ['name' => 'Marked', 'markingworkflow' => 1, 'markingallocation' => 1];
+        $source = $this->markable($this->source, $settings);
+        $copy = $this->markable($this->course, $settings, ['idnumber' => 'coursesync-' . $source->cmid]);
+
+        return [$source, $copy];
+    }
+
+    /**
+     * An allocated marker saves a comment for the student, through mod_assign's
+     * own marker view.
+     *
+     * @param \stdClass $module
+     * @param string $text
+     * @return void
+     */
+    protected function marker_comments(\stdClass $module, string $text): void {
+        global $DB;
+
+        $marker = $DB->get_record('user', ['username' => 'marker'])
+            ?: $this->getDataGenerator()->create_user(['username' => 'marker']);
+        $this->getDataGenerator()->enrol_user($marker->id, $module->course, 'editingteacher');
+        $allocation = ['assignment' => $module->id, 'student' => $this->sam->id, 'marker' => $marker->id];
+
+        if (!$DB->record_exists('assign_allocated_marker', $allocation)) {
+            $DB->insert_record('assign_allocated_marker', (object) $allocation);
+        }
+
+        $this->setUser($marker);
+
+        $assign = $this->assign_object($module);
+        $assign->set_is_marking(true);
+        $assign->save_grade((int) $this->sam->id, (object) [
+            'grade' => '',
+            'attemptnumber' => -1,
+            'workflowstate' => 'inmarking',
+            'assignfeedbackcomments_editor' => [
+                'text' => $text,
+                'format' => FORMAT_HTML,
+                'itemid' => file_get_unused_draft_itemid(),
+            ],
+        ]);
+
+        $this->setAdminUser();
+    }
+
+    /**
+     * Release the student's mark in a marking workflow.
+     *
+     * @param \stdClass $module
+     * @return void
+     */
+    protected function release(\stdClass $module): void {
+        $assign = $this->assign_object($module);
+        $flags = $assign->get_user_flags((int) $this->sam->id, true);
+        $flags->workflowstate = marks::STATE_RELEASED;
+        $assign->update_user_flags($flags);
+    }
+
+    /**
+     * Every comment row of the student in an assignment, oldest first.
+     *
+     * @param \stdClass $module
+     * @return string[] "overall" or "marker" => comment text
+     */
+    protected function comment_rows(\stdClass $module): array {
+        global $DB;
+
+        $rows = [];
+
+        foreach ($DB->get_records('assignfeedback_comments', ['assignment' => $module->id], 'id') as $row) {
+            $rows[$row->mark === null ? 'overall' : 'marker'] = (string) $row->commenttext;
+        }
+
+        $this->assertCount($DB->count_records('assignfeedback_comments', ['assignment' => $module->id]), $rows);
+
+        return $rows;
     }
 }

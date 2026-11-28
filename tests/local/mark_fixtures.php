@@ -68,7 +68,7 @@ trait mark_fixtures {
         $fs = get_file_storage();
 
         $fs->delete_area_files($context->id, marks::COMPONENT, marks::AREA, $row->id);
-        $DB->delete_records('assignfeedback_comments', ['grade' => $row->id]);
+        $DB->delete_records('assignfeedback_comments', marks::overall_comment((int) $row->id));
 
         if ($comment !== null) {
             $DB->insert_record('assignfeedback_comments', (object) [

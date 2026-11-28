@@ -187,7 +187,69 @@ class marks {
     }
 
     /**
+     * The conditions that pick the overall comment on a grade.
+     *
+     * Moodle 5.3 keeps each marker's own comment in the same table, told apart
+     * by the mark column. The overall comment, the one the gradebook shows, is
+     * the row without one. Earlier versions have no such column, and one row.
+     *
+     * @param int $gradeid the assign_grades id
+     * @return array conditions on assignfeedback_comments
+     */
+    public static function overall_comment(int $gradeid): array {
+        $where = ['grade' => $gradeid];
+
+        if (self::keeps_marker_comments()) {
+            $where['mark'] = null;
+        }
+
+        return $where;
+    }
+
+    /**
+     * Has a marker written their own comment on this grade?
+     *
+     * @param int $gradeid the assign_grades id
+     * @return bool always false before Moodle 5.3
+     */
+    public static function has_marker_comment(int $gradeid): bool {
+        global $DB;
+
+        if (!self::keeps_marker_comments()) {
+            return false;
+        }
+
+        $texts = $DB->get_fieldset_select(
+            'assignfeedback_comments',
+            'commenttext',
+            'grade = ? AND mark IS NOT NULL',
+            [$gradeid]
+        );
+
+        foreach ($texts as $text) {
+            if (trim((string) $text) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Can this site hold markers' own comments beside the overall one?
+     *
+     * @return bool
+     */
+    protected static function keeps_marker_comments(): bool {
+        global $DB;
+
+        return $DB->get_manager()->field_exists('assignfeedback_comments', 'mark');
+    }
+
+    /**
      * The comment on a mark: its text, format and embedded files.
+     *
+     * The overall comment only. A marker's own comment is never read.
      *
      * @param \context_module $context the assignment's context
      * @param int $gradeid the assign_grades id
@@ -202,7 +264,7 @@ class marks {
             return [null, FORMAT_HTML, []];
         }
 
-        $row = $DB->get_record('assignfeedback_comments', ['grade' => $gradeid]);
+        $row = $DB->get_record('assignfeedback_comments', self::overall_comment($gradeid));
 
         if (!$row || trim((string) $row->commenttext) === '') {
             return [null, FORMAT_HTML, []];

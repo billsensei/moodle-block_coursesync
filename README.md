@@ -20,7 +20,9 @@ latest handed-in attempt, as online text and uploaded files - into copied
 assignments, never replacing work that is already there. Since v1.22.0 **marks
 sync** (off by default, with its own switches and permissions) brings the marks
 and written comments teachers gave on those assignments, as real assignment
-grades, never replacing a mark a teacher gave here. Since v1.30.0 both can also
+grades, never replacing a mark a teacher gave here. Of the written comments,
+only the overall one travels, not the comments Moodle 5.3 lets each marker keep.
+Since v1.30.0 both can also
 bring **every attempt** a student handed in, each kept as the same attempt, with
 the mark each was given (off by default, with its own switches; the latest
 attempt alone is still the default).

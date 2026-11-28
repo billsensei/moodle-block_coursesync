@@ -154,7 +154,8 @@ class mark_writer {
     }
 
     /**
-     * Is there a mark here - a number given, or a comment written?
+     * Is there a mark here - a number given, or a comment written, whether
+     * the overall one or a marker's own?
      *
      * @param \context_module $context
      * @param \stdClass|null $grade the assign_grades row
@@ -166,7 +167,9 @@ class mark_writer {
             return false;
         }
 
-        return marks::is_marked($grade) || marks::comment($context, (int) $grade->id, $assignid)[0] !== null;
+        return marks::is_marked($grade)
+            || marks::comment($context, (int) $grade->id, $assignid)[0] !== null
+            || marks::has_marker_comment((int) $grade->id);
     }
 
     /**
@@ -356,7 +359,7 @@ class mark_writer {
 
         $fs = get_file_storage();
         $fs->delete_area_files($context->id, marks::COMPONENT, marks::AREA, $row->id);
-        $DB->delete_records('assignfeedback_comments', ['grade' => $row->id]);
+        $DB->delete_records('assignfeedback_comments', marks::overall_comment((int) $row->id));
 
         if ($mark->comment === null) {
             return;

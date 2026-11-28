@@ -768,7 +768,12 @@ can carry marks (`assignment_problem()`: not team, point grades only), which gra
 row counts (`mark_for()`: the row for the student's latest *submitted* attempt, or
 their latest attempt if they have handed nothing in; under a marking workflow only
 if released), the comment (`comment()`: the comments plugin's text, format and
-files in `assignfeedback_comments` / `feedback`), `fingerprint()` over the number
+files in `assignfeedback_comments` / `feedback`). Moodle 5.3 also keeps a row per
+marker in that table (`mark` set; their files in `feedback_marker`), so anything
+that reads or deletes the comment goes through `overall_comment()`, which picks
+the row with no `mark` where the column exists. A marker's row with text counts as
+a mark here (`has_marker_comment()`), so a pull neither writes nor updates that
+student. Also shared: `fingerprint()` over the number
 (five decimals), text, format and each file's path/name/hash, and `convert()` for
 a different maximum.
 

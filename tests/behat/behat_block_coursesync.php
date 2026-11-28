@@ -148,7 +148,13 @@ class behat_block_coursesync extends behat_base {
             $new->confirmed = 1;
             $new->mnethostid = $CFG->mnet_localhost_id;
             $new->password = 'Sync#Service1!';
-            $user = $DB->get_record('user', ['id' => user_create_user($new, true, false)], '*', MUST_EXIST);
+            // Moodle 5.3 moved user_create_user() to \core\user::create_user() and deprecated the old name.
+            if (method_exists(\core\user::class, 'create_user')) {
+                $newid = \core\user::create_user($new, true, false);
+            } else {
+                $newid = user_create_user($new, true, false);
+            }
+            $user = $DB->get_record('user', ['id' => $newid], '*', MUST_EXIST);
         }
 
         $syscontext = context_system::instance();

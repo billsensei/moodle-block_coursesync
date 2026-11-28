@@ -404,7 +404,8 @@ name, path, size and SHA-1, then the bytes in chunks. **Never who graded**: a
 teacher on the other site is not a user here. Never a team assignment, a scale,
 or an ungraded assignment (the answer says why and describes nothing), never a
 mark under a marking workflow that is not yet released, never other feedback
-plugins, rubrics, annotations or feedback files.
+plugins, rubrics, annotations or feedback files. From Moodle 5.3, never a
+marker's own comment or its files: the overall comment only.
 
 **`get_mark_file` is not `get_submission_file`.** It asks, in order: switch,
 `:sync`, `:exportmarks`; is the activity an assignment in that course; is it a
@@ -423,9 +424,10 @@ range before it is compared or written and never exceeds it (mod_assign's
 `update_grade()` refuses a value above the maximum).
 
 **Never overwritten.** A mark is written only where the student has no mark and
-no comment here, or where an earlier pull wrote it and nobody has touched it since
-(compared by fingerprint, including the comment). Anything else is flagged and
-left as it is; one a person removed is offered again (ticked by the teacher, written into the same record). The one thing it does
+no comment here (a marker's own comment counts), or where an earlier pull wrote it
+and nobody has touched it since (compared by fingerprint, including the comment,
+and no marker has commented on it). Markers' own comments are never deleted.
+Anything else is flagged and left as it is; one a person removed is offered again (ticked by the teacher, written into the same record). The one thing it does
 remove is a **gradebook override that grade sync wrote and nobody has changed**
 (`grade_pull::untouched()`), and only after the real grade is in; a teacher's own
 override stays (`test_an_override_changed_here_stays`). Grade sync in turn skips a

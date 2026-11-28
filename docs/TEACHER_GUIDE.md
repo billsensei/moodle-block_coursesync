@@ -553,6 +553,10 @@ shows it, and the student sees it as they would any mark. The teacher's name on
 the other site is not carried. The student does not need to have handed anything
 in here: you can pull the marks without pulling the submissions.
 
+From Moodle 5.3, an assignment that uses marker allocation can also hold each
+**marker's own comment**. Those are not carried: only the **overall comment**
+is. Where a student has no overall comment, the mark comes without one.
+
 Only assignments graded **in points** on both sites. If the totals differ the
 mark is scaled (80/100 becomes 40/50). Scales, ungraded assignments and team
 assignments are skipped, and where a marking workflow is used only **released**
@@ -573,9 +577,10 @@ Each line says what would happen to it:
   remembered about them, and the next preview offers them again. The box at the top
   of a student's section ticks or unticks all of theirs, and **Select all / none**
   does the whole page.
-- **Kept as they were** - the student already has a different mark or comment here,
-  or an earlier pull brought a mark across and someone has changed it since. It
-  is **never replaced**; look at it and decide.
+- **Kept as they were** - the student already has a different mark or comment here
+  (a marker's own comment counts), or an earlier pull brought a mark across and
+  someone has changed it, or a marker has commented on it, since. It is **never
+  replaced**; look at it and decide.
 - **Skipped** - and why: the assignment here is not graded in points, the
   comments feedback is not switched on here, the grade is locked in the
   gradebook, a file did not arrive intact, or you left it unticked. A mark a

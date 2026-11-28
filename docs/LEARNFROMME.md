@@ -5843,3 +5843,31 @@ The v1.36.2-beta pre-release (red CI) was deleted on GitHub at the user's reques
 uncommitted change to `behat_block_coursesync.php` (a guard for `user_create_user()` on 5.3) was discarded at their
 request; a patch is in `~/cs-pro/backups/discarded-2026-11-28/`.
 
+
+## Phase 119 - Markers' comments broke marks sync on Moodle 5.3 (v1.36.4-beta, build 2026112901, not committed), 2026-11-29
+
+**Found by** reading the plugin against the Moodle 5.3 change list. 5.3 added `assignfeedback_comments.mark`, so one grade
+holds a row per marker beside the overall row (`mark` NULL). `marks::comment()` read by `grade` alone: it sent a marker's
+comment in place of the overall one (only a "more than one record" debugging notice), and `write_comment()` deleted every
+row for the grade. **One allocated marker is enough** (marking workflow + allocation, saved in the marker view); it does
+not need `markercount` above 1. Every suite was green on 5.3 because no test saved feedback in the marker view.
+
+**Fix.** `marks::overall_comment()` gives the conditions for both the read and the delete (`mark => null` becomes
+`IS NULL`; no `mark` condition where the column does not exist). Narrowing the read alone would have opened a new hole: a
+student with only a marker's comment here would have counted as "nothing here", and the pull would have written the grade
+and **released the marking workflow** under the marker. `has_marker_comment()` keeps such a student, both in `has_mark()`
+and before an UPDATE. A marker's row with empty text does not count, and is left in place.
+
+**Also.** The Behat setup step uses `\core\user::create_user()` where it exists (the change set aside in Phase 118, now
+asked for). **Lesson:** a new column that turns a one-row table into many rows breaks every `get_record()` and
+`delete_records()` on the old key, with no deprecation to grep for. Compare `install.xml` between the two versions.
+**Not looked at:** a marker here who has given a number but no comment is not counted as work here (same as before);
+`assign_mark` also exists on 5.2. 5.3's quiz due date and optional marker count are not carried, nor 5.2's marker count
+and multi-marking method.
+**Test traps.** `init.php` on the Docker sites needs `--disable-composer` (composer self-update cannot write its cache,
+and the run goes on against the old version). Mutations were run in a copy of the plugin mounted over the real one with
+`docker compose run --rm --no-deps -v <copy>:/var/www/html/public/blocks/coursesync web-f`, so the repo was not touched.
+
+**Checked.** PHPUnit 798 `--fail-on-warning` on 5.0-5.3 (5.3: 4048 assertions, 1 skipped; older: 4017, 5 skipped, the
+four new tests skip there); Behat 69 / 1778 on 5.0-5.3; all static steps with 4.5.13 on 5.1; each of the four code changes,
+removed alone, failed one new test. **Not tried:** a live pull between two sites, MariaDB, Chrome Behat.
