@@ -64,6 +64,7 @@ Feature: Pulling teachers' marks and feedback from the other site
     When I press "Pull the ticked marks"
     Then I should see "Marks pulled: 1 (1 new, 0 updated)."
     And I should see "Some students already had a different mark or comment here"
+    And I should see "in each student's section"
     And I should see "1 pulled" in the "#coursesync-student-section-1" "css_element"
 
     # Pulling again changes nothing: Sam's mark is already here.

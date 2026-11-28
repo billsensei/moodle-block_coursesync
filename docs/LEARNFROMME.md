@@ -5804,3 +5804,13 @@ generator needs `vendor/autoload.php` in a CLI script. Passing a token on `php -
 no longer have. **Checked:** every page of both PDFs read; set-up 27 pages / 43 pictures, teacher 18 / 26. Pictures are
 Moodle 5.1 only. **Not done:** a person following the guides.
 
+## Phase 116 - Four stale notes reworded (v1.36.2-beta, build 2026112801), 2026-11-28
+
+**Found by** the walk-through screenshots (Phase 115). `previewnotsynced` still said pulling activities "starts in a later
+version"; `marksconflictsleft` and `submissionsconflictsleft` named a "Kept as it was" list that went away when the pages
+became one section per student (v1.33.0), and `gradesconflictsleft` said "listed under" in the same way (v1.32.0) - the
+third was not reported, found while fixing the other two. **Lesson:** when a page's layout changes, grep the lang file for
+the old headings; the Behat steps only matched each note's first words, so they stayed green. Three steps now read the end
+of the notes too. **Checked:** PHPUnit 792 and Behat 69 / 1778 on 5.0-5.3; static gates clean. The walk-through builder
+still points at the v1.36.1 ZIP and its paragraph explaining "Kept as it was" must go when it is re-run for this version.
+

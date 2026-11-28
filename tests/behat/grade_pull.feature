@@ -69,6 +69,7 @@ Feature: Pulling students' grades from the other site
     When I press "Pull the ticked grades"
     Then I should see "Grades pulled: 1 (1 new, 0 updated)."
     And I should see "Some students already had a different grade here"
+    And I should see "in each student's section"
     And I should see "1 pulled" in the "#coursesync-student-section-1" "css_element"
 
     # Pulling again changes nothing: Sam's grade is already here.

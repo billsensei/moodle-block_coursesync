@@ -72,6 +72,7 @@ Feature: Pulling students' assignment submissions from the other site
     When I press "Pull the ticked work"
     Then I should see "Submissions pulled: 2 (2 new, 0 updated)."
     And I should see "Some students already had work here that differs"
+    And I should see "in each student's section"
     And I should see "2 pulled" in the "#coursesync-student-section-1" "css_element"
 
     # Pulling again changes nothing: Sam's work is already here.

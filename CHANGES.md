@@ -3,27 +3,30 @@
 What is new or changed in the current version of Course Sync (`block_coursesync`)
 only. The full running history is in [changelog.md](changelog.md).
 
-## v1.36.1-beta (build 2026111403, 2026-11-14)
+## v1.36.2-beta (build 2026112801, 2026-11-28)
 
-### Changed
+### Fixed
 
-- **The privacy declaration says what leaves the site when every attempt is shared.** The notes on what another site can
-  read (Site administration > Users > Privacy and policies > Plugin privacy registry) said "latest submitted work" and
-  "the student's mark". When an administrator has ticked "Let other sites read every attempt of assignment submissions
-  and marks from this site", every attempt each student handed in, with its mark, can be read. Both notes now say so.
-  Only the wording changed: nothing is sent or stored differently.
+- **See Changes no longer says copying is not available.** The note under the preview said "pulling activities starts in a
+  later version", left from an early build. It now says nothing has been copied, the last synced time has not changed,
+  and to use **Check Now** to choose what to copy.
+- **The "kept" notes after a pull point to the right place.** After pulling submissions or marks the note referred to a
+  list called "Kept as it was", and after pulling grades to things "listed under" a heading; since the pages show one
+  section per student there is no such list. All three now say to look for **Kept as they were** in each student's
+  section.
 
 ### Unchanged
 
-- No code, schema, setting or permission changed. Two strings were reworded.
+- No code, schema, setting or permission changed. Four strings were reworded.
 
 ### Upgrade
 
-- Nothing to do. If you keep your own copy of the privacy registry text, update it to match.
+- Nothing to do.
 
 ### Tested
 
-- PHPUnit 792 tests, 4002 assertions, 1 skipped, identical on Moodle 5.0, 5.1, 5.2 and 5.3. That includes the privacy tests
-  that check every declared string exists and that the export matches what is declared. phplint, phpcs with no warnings,
-  phpdoc, validate, savepoints and `grunt --max-lint-warnings 0` clean.
-- Behat was not re-run: only two privacy strings were reworded, and no Behat scenario reads them.
+- PHPUnit 792 tests, 4002 assertions, 1 skipped, identical on Moodle 5.0, 5.1, 5.2 and 5.3.
+- Behat, the whole suite: 69 scenarios, 1778 steps, all passed on 5.0, 5.1, 5.2 and 5.3, including three new steps that
+  read the reworded notes after pulling grades, submissions and marks. The See Changes note has no scenario of its own.
+- phplint, phpcs with no warnings, phpdoc, validate, savepoints and `grunt --max-lint-warnings 0` clean.
+- The walk-through PDFs in `docs/` were made with v1.36.1-beta and show the old notes where they appear.
