@@ -117,7 +117,7 @@ final class block_coursesync_test extends advanced_testcase {
 
         // And nothing was mirrored into configdata.
         $saved = $DB->get_field('block_instances', 'configdata', ['id' => $instance->id]);
-        $decoded = $saved ? unserialize(base64_decode($saved)) : new \stdClass();
+        $decoded = $saved ? unserialize_object(base64_decode($saved)) : new \stdClass();
         $this->assertObjectNotHasProperty('remoteurl', (object) $decoded);
     }
 

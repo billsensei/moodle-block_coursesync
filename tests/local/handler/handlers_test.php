@@ -91,7 +91,7 @@ final class handlers_test extends advanced_testcase {
         $this->assertSame((int) RESOURCELIB_DISPLAY_NEW, (int) $copy->display);
         $this->assertStringContainsString('Further reading', $copy->intro);
 
-        $parameters = unserialize($copy->parameters, ['allowed_classes' => false]);
+        $parameters = unserialize_array($copy->parameters);
         $this->assertSame(['userid' => 'id', 'course' => 'courseid'], $parameters);
     }
 

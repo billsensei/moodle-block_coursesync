@@ -140,8 +140,11 @@ class url_handler extends activity_handler {
             return [];
         }
 
-        $unpacked = @unserialize($serialized, ['allowed_classes' => false]);
+        // Core's safe reader, as mod_url itself uses: arrays only. A damaged
+        // column that still starts like an array comes back as [false], which
+        // is nothing, and the notice it raises is silenced.
+        $unpacked = @unserialize_array($serialized);
 
-        return is_array($unpacked) ? $unpacked : [];
+        return is_array($unpacked) && $unpacked !== [false] ? $unpacked : [];
     }
 }

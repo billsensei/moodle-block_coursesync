@@ -5814,3 +5814,23 @@ the old headings; the Behat steps only matched each note's first words, so they 
 of the notes too. **Checked:** PHPUnit 792 and Behat 69 / 1778 on 5.0-5.3; static gates clean. The walk-through builder
 still points at the v1.36.1 ZIP and its paragraph explaining "Kept as it was" must go when it is re-run for this version.
 
+## Phase 117 - CI red on a newer code checker (v1.36.3-beta, build 2026112802), 2026-11-28
+
+**What happened.** The v1.36.2-beta push failed all 16 CI jobs at "Moodle Code Checker". CI installs the newest
+moodle-plugin-ci (4.5.13, moodle-cs 3.9.2, 2026-11-20); the local copy had moodle-cs 3.7.0 and passed. The same 17 errors
+were on the last green commit, so the rules changed, not the code: `unserialize()` forbidden (4 handlers, 6 test lines) and
+a blank line required after the `use` block (7 handlers). Steps after phpcs had not run.
+
+**Fix.** `unserialize_array()` for page, resource and url (as those modules do), `unserialize_object()` for the lesson,
+whose `conditions` column is a serialised stdClass - `unserialize_array()` would have turned every lesson condition into
+zero without an error, and no test covered it until now. Both helpers call plain `unserialize()`, so a damaged column now
+raises a notice (a warning on PHP 8.3) that `@` silences at run time; PHPUnit still reports it, which with
+`--fail-on-warning` would fail CI, so the test takes it with its own error handler. `unserialize_array()` returns
+`[false]`, not false, for a damaged string that starts like an array: url drops that.
+
+**Lesson.** A local gate that is older than CI's is not a gate. Before a push, run the checker CI will install:
+`composer create-project -n --no-dev moodlehq/moodle-plugin-ci ci-latest ^4` (kept at `~/cs-pro/ci-latest`).
+**Checked.** PHPUnit 794 `--fail-on-warning` and Behat 69 / 1778 on 5.0-5.3; all static steps with 4.5.13 on 5.1; the two
+new tests fail under mutation. Behat was run with `behat_block_coursesync.php` as committed (the uncommitted 5.3 guard set
+aside and restored).
+

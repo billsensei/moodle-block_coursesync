@@ -762,6 +762,80 @@ final class more_handlers_test extends advanced_testcase {
     }
 
     /**
+     * The settings sent for an activity whose stored data may not parse.
+     *
+     * PHP reports a string it cannot unserialize even where the caller silences
+     * it, as a notice up to PHP 8.2 and a warning after. That report is expected
+     * here and is taken by this handler, so it does not fail the run.
+     *
+     * @param int $cmid
+     * @return string[] setting name => value
+     */
+    protected function exported_from_damaged(int $cmid): array {
+        set_error_handler(
+            static fn(int $level, string $message): bool => str_starts_with($message, 'unserialize()'),
+            E_NOTICE | E_WARNING
+        );
+
+        try {
+            return array_column(get_activity::execute($cmid)['settings'], 'value', 'name');
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * The three dependency conditions are stored as one serialised object, and
+     * are read out of it to be sent. A damaged column gives the defaults.
+     */
+    public function test_lesson_conditions_are_read_from_the_stored_object(): void {
+        global $DB;
+
+        [$source] = $this->two_courses();
+
+        $lesson = $this->getDataGenerator()->create_module('lesson', ['course' => $source->id]);
+        $stored = (object) ['timespent' => 7, 'completed' => 1, 'gradebetterthan' => 60];
+
+        foreach ([[serialize($stored), ['7', '1', '60']], ['O:8:"stdClass":broken', ['0', '0', '0']]] as [$column, $expected]) {
+            $DB->set_field('lesson', 'conditions', $column, ['id' => $lesson->id]);
+            $settings = $this->exported_from_damaged((int) $lesson->cmid);
+
+            $this->assertSame($expected, [$settings['timespent'], $settings['completed'], $settings['gradebetterthan']]);
+        }
+    }
+
+    /**
+     * A damaged serialised column in a page, a file or a URL sends the
+     * defaults, with no notice and nothing made up.
+     */
+    public function test_damaged_display_settings_give_the_defaults(): void {
+        global $DB;
+
+        [$source] = $this->two_courses();
+        $generator = $this->getDataGenerator();
+
+        foreach (['page', 'resource', 'url'] as $type) {
+            $activity = $generator->create_module($type, ['course' => $source->id]);
+
+            foreach (['a:1:{broken', 'O:8:"stdClass":0:{}', 'nonsense'] as $damaged) {
+                $DB->set_field($type, 'displayoptions', $damaged, ['id' => $activity->id]);
+
+                if ($type === 'url') {
+                    $DB->set_field($type, 'parameters', $damaged, ['id' => $activity->id]);
+                }
+
+                $settings = $this->exported_from_damaged((int) $activity->cmid);
+
+                $this->assertSame('620', $settings['popupwidth'], "$type $damaged");
+
+                if ($type === 'url') {
+                    $this->assertSame('[]', $settings['parameters'], $damaged);
+                }
+            }
+        }
+    }
+
+    /**
      * A lesson's files are sorted out by which area they came from: page
      * pictures to the page they belong to, answer pictures to the answer.
      */

@@ -132,7 +132,7 @@ final class page_handler_test extends advanced_testcase {
         ]), 'coursesync-99');
 
         $instance = $DB->get_record('page', ['id' => $cm->instance], '*', MUST_EXIST);
-        $options = unserialize($instance->displayoptions, ['allowed_classes' => false]);
+        $options = unserialize_array($instance->displayoptions);
 
         $this->assertSame(1, (int) $options['printintro']);
         $this->assertSame(0, (int) $options['printlastmodified']);

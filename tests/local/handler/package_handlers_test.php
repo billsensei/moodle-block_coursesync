@@ -258,10 +258,12 @@ final class package_handlers_test extends advanced_testcase {
         $copy = $DB->get_record('imscp', ['id' => $cm->instance], '*', MUST_EXIST);
 
         $this->assertSame(1, (int) $copy->revision);
-        $this->assertEquals(unserialize($original->structure), unserialize($copy->structure));
+        $structure = unserialize_array($copy->structure);
+        $this->assertNotEmpty($structure);
+        $this->assertEquals(unserialize_array($original->structure), $structure);
 
         // The fixture opens on a page in a folder: shared/launchpage.html.
-        $path = '/' . unserialize($copy->structure)[0]['href'];
+        $path = '/' . $structure[0]['href'];
         $this->assertNotEmpty(get_file_storage()->get_file(
             \context_module::instance($cm->id)->id,
             'mod_imscp',

@@ -17,6 +17,7 @@
 namespace block_coursesync\local\handler;
 
 use block_coursesync\activity_payload;
+
 /**
  * Handles mod_workshop: the activity and its assessment form.
  *

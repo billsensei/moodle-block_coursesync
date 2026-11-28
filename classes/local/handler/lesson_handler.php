@@ -17,6 +17,7 @@
 namespace block_coursesync\local\handler;
 
 use block_coursesync\activity_payload;
+
 /**
  * Handles mod_lesson, including its pages and the paths between them.
  *
@@ -525,13 +526,10 @@ class lesson_handler extends activity_handler {
             return $defaults;
         }
 
-        $unpacked = @unserialize($conditions, ['allowed_classes' => false]);
-
-        if (!is_object($unpacked) && !is_array($unpacked)) {
-            return $defaults;
-        }
-
-        $unpacked = (array) $unpacked;
+        // Core's safe reader: nothing but a plain object is ever built. A
+        // column that does not parse gives an object with none of the three
+        // names, so the defaults are used (the notice it raises is silenced).
+        $unpacked = (array) @unserialize_object($conditions);
         $out = [];
 
         foreach ($defaults as $name => $default) {

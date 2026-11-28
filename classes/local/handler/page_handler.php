@@ -66,7 +66,9 @@ class page_handler extends activity_handler {
         $displayoptions = [];
 
         if (!empty($instance->displayoptions)) {
-            $unpacked = @unserialize($instance->displayoptions, ['allowed_classes' => false]);
+            // Core's safe reader, as the module itself uses: arrays only. The
+            // notice a damaged column raises is silenced.
+            $unpacked = @unserialize_array($instance->displayoptions);
 
             if (is_array($unpacked)) {
                 $displayoptions = $unpacked;
