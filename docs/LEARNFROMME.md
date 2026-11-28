@@ -5834,3 +5834,12 @@ raises a notice (a warning on PHP 8.3) that `@` silences at run time; PHPUnit st
 new tests fail under mutation. Behat was run with `behat_block_coursesync.php` as committed (the uncommitted 5.3 guard set
 aside and restored).
 
+## Phase 118 - Walk-through PDFs regenerated for v1.36.3-beta (docs only), 2026-11-28
+
+All 69 pictures re-taken from empty sites with the release ZIP built from the v1.36.3-beta tag; the See Changes picture now
+includes the note under the table (it was cropped out while its wording was wrong) and the paragraph explaining the old
+"Kept as it was" note is gone. Set-up 27 pages / 43 pictures, teacher 18 / 26, no SLICED lines; both read page by page.
+The v1.36.2-beta pre-release (red CI) was deleted on GitHub at the user's request (its tag remains), and the long-standing
+uncommitted change to `behat_block_coursesync.php` (a guard for `user_create_user()` on 5.3) was discarded at their
+request; a patch is in `~/cs-pro/backups/discarded-2026-11-28/`.
+
