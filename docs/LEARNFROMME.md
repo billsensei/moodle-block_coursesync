@@ -5776,3 +5776,31 @@ asked for the wording to be changed.
 handed in"). No code, schema or setting. Version v1.36.1-beta (patch) since it is wording only.
 **Checked.** PHPUnit 792 / 4002 assertions on 5.0-5.3 (the privacy tests that check every string exists included); gates clean.
 **Not done:** Behat (no scenario reads these strings - grep found none).
+
+## Phase 115 - Both walk-through PDFs redone from scratch (docs only, v1.36.1-beta), 2026-11-28
+
+**Ask.** "Redo the whole thing from the beginning, make sure to update all of the screenshots. The previous ones seemed to be
+cut off and it was confusing users." (Phase 114 is on the testing-http branch.)
+
+**What was wrong.** Pictures were fixed-height frames of taller pages with circles placed by position: the button a circle
+pointed at was often outside the frame, the block drawer was shut in block shots, and the teacher guide still showed the
+pre-v1.32 pull pages. Both said v1.27.0-beta.
+
+**How it is built now** (kept outside the repo, `~/cs-pro/walkthroughs/`, so it can be re-run): `./all.sh` rebuilds two
+throwaway 5.1 sites (`sites/`, compose project `csguide`, ports 8461/8462), installs the release ZIP through the browser,
+does the whole set-up and teacher flow with Playwright (in the `mcr.microsoft.com/playwright` image; the host lacks the
+browser libraries) and takes 69 pictures; `python3 build.py && ./run.sh pdf.js` makes the PDFs. Each picture is clipped to
+the elements it must show, the run fails if a circled element is not wholly inside, and any line of text an edge runs
+through is printed as SLICED.
+
+**Traps hit.** Login can be refused once just after a cache rebuild (retry). `networkidle` never arrives on the plugin
+installer page. The REST protocol was already enabled after the web-services step, so clicking its eye (as the script first
+did) switched it off and the wizard got HTTP 403 - the guide now says not to click an open eye. `moodledata` must be
+re-chowned after uninstalling from the CLI. A closed `<details>` and the fixed navbar both spoil full-page clips. The data
+generator needs `vendor/autoload.php` in a CLI script. Passing a token on `php -r` stdin needs `stream_get_contents(STDIN)`.
+
+**Found in the plugin, not fixed:** the See Changes page says "pulling activities starts in a later version"
+(`previewnotsynced`); `submissionsconflictsleft` / `marksconflictsleft` point to a "Kept as it was" list that the pages
+no longer have. **Checked:** every page of both PDFs read; set-up 27 pages / 43 pictures, teacher 18 / 26. Pictures are
+Moodle 5.1 only. **Not done:** a person following the guides.
+
