@@ -8,6 +8,10 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
+## Unreleased
+
+- Added the GPL v3 `LICENSE` file. No code change.
+
 ## v1.36.4-beta (build 2026112901, 2026-11-29)
 
 ### Fixed

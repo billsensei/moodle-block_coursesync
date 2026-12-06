@@ -3,6 +3,10 @@
 What is new or changed in the current version of Course Sync (`block_coursesync`)
 only. The full running history is in [changelog.md](changelog.md).
 
+## Unreleased
+
+- Added the GPL v3 `LICENSE` file. No code change.
+
 ## v1.36.4-beta (build 2026112901, 2026-11-29)
 
 ### Fixed
