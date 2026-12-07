@@ -640,4 +640,108 @@ final class syncer_selection_test extends advanced_testcase {
         );
         $this->assertSame(1, $again->count('created'));
     }
+
+    /**
+     * Put a copy here, then bury the run that pulled it under many later ones.
+     *
+     * @return int the copy's course module id
+     */
+    protected function old_copy_behind_a_long_history(): int {
+        global $DB;
+
+        $existing = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $DB->set_field('course_modules', 'idnumber', syncer::build_idnumber(11), ['id' => $existing->cmid]);
+        rebuild_course_cache($this->course->id, true);
+
+        $pulled = new sync_result();
+        $pulled->add_created('Old page', 'page', 11, (int) $existing->cmid);
+        history::record($this->instanceid, $this->course->id, 2, 1750000100, $pulled);
+
+        for ($i = 1; $i <= 205; $i++) {
+            history::record($this->instanceid, $this->course->id, 2, 1750000100 + $i, new sync_result());
+        }
+
+        return (int) $existing->cmid;
+    }
+
+    /**
+     * A long history does not turn the plugin's own copy into a collision.
+     */
+    public function test_an_old_copy_is_still_listed_as_present(): void {
+        $this->old_copy_behind_a_long_history();
+
+        $candidates = syncer::list_candidates(
+            $this->instanceid,
+            $this->course->id,
+            false,
+            $this->mock_source([$this->detected(11, 'Old page')])
+        );
+
+        $this->assertSame(1, $candidates->present_count());
+        $this->assertSame([], $candidates->collisions);
+    }
+
+    /**
+     * Ticking such a copy replaces it rather than adding a second one beside it.
+     */
+    public function test_ticking_an_old_copy_does_not_add_a_second(): void {
+        global $DB;
+
+        $this->old_copy_behind_a_long_history();
+
+        $result = syncer::run(
+            $this->instanceid,
+            $this->course->id,
+            false,
+            $this->mock_source([$this->detected(11, 'Old page')], [$this->payload(11, 'Old page')]),
+            [11]
+        );
+
+        $this->assertSame(1, $result->count('updated'));
+        $this->assertSame(0, $result->count('created'));
+        $this->assertSame(1, $DB->count_records('course_modules', [
+            'course' => $this->course->id,
+            'deletioninprogress' => 0,
+        ]));
+    }
+
+    /**
+     * The history is read once for the whole list, not once for each activity.
+     *
+     * The activities are reported as subsections, which are updated where they
+     * stand, so the list asks nothing about people's data: all that is left to
+     * grow with the number of activities is the one query that finds each copy.
+     */
+    public function test_the_history_is_not_read_for_each_activity(): void {
+        global $DB;
+
+        $detected = [];
+        $pulled = new sync_result();
+
+        for ($cmid = 11; $cmid <= 30; $cmid++) {
+            $existing = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+            $DB->set_field('course_modules', 'idnumber', syncer::build_idnumber($cmid), ['id' => $existing->cmid]);
+            $pulled->add_created('Copy ' . $cmid, 'subsection', $cmid, (int) $existing->cmid);
+            $detected[] = $this->detected($cmid, 'Copy ' . $cmid, 'subsection');
+        }
+
+        // Pulled before the source's last change, so every one is listed as changed.
+        history::record($this->instanceid, $this->course->id, 2, 1749999999, $pulled);
+
+        $queries = function (int $howmany) use ($detected, $DB): int {
+            $client = $this->mock_source(array_slice($detected, 0, $howmany));
+            $before = $DB->perf_get_queries();
+            $candidates = syncer::list_candidates($this->instanceid, $this->course->id, false, $client);
+            $used = $DB->perf_get_queries() - $before;
+            $this->assertCount($howmany, $candidates->changed);
+
+            return $used;
+        };
+
+        $queries(20); // Fill the caches first.
+        $few = $queries(5);
+        $many = $queries(20);
+
+        $this->assertLessThanOrEqual(15, $many - $few);
+    }
 }

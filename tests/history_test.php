@@ -269,4 +269,41 @@ final class history_test extends advanced_testcase {
         $this->assertSame(0, $result->changes());
         $this->assertSame(array_fill_keys(grade_pull_result::OUTCOMES, 0), $result->counts());
     }
+
+    /**
+     * A copy is still known as this plugin's however many runs have happened since.
+     */
+    public function test_an_old_pull_is_not_forgotten(): void {
+        $this->resetAfterTest();
+
+        $first = new sync_result();
+        $first->add_created('Old page', 'page', 11, 101);
+        history::record(self::INSTANCE, 7, 3, 1000, $first);
+
+        for ($i = 1; $i <= 205; $i++) {
+            $later = new sync_result();
+            $later->add_created('Later page', 'page', 1000 + $i, 2000 + $i);
+            history::record(self::INSTANCE, 7, 3, 1000 + $i, $later);
+        }
+
+        $this->assertTrue(history::was_pulled_here(self::INSTANCE, 11, 101));
+        $this->assertSame(1000, history::pulled_at(self::INSTANCE, 11, 101));
+    }
+
+    /**
+     * A copy pulled more than once counts from the latest run that pulled it,
+     * whatever order the rows were written in.
+     */
+    public function test_the_latest_pull_of_a_copy_wins(): void {
+        $this->resetAfterTest();
+
+        foreach ([200, 300, 100] as $time) {
+            $result = new sync_result();
+            $result->add_created('Page', 'page', 11, 101);
+            history::record(self::INSTANCE, 7, 3, $time, $result);
+        }
+
+        $this->assertSame(300, history::pulled_at(self::INSTANCE, 11, 101));
+        $this->assertSame([11 => [101 => 300]], history::pulled_map(self::INSTANCE));
+    }
 }

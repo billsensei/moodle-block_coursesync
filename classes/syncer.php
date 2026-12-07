@@ -77,20 +77,6 @@ class syncer {
     }
 
     /**
-     * Has the source changed an activity since this plugin last pulled it here?
-     *
-     * @param int $blockinstanceid
-     * @param activity $activity as change detection reported it
-     * @param int $localcmid the copy already in this course
-     * @return bool false as well when this plugin did not put that copy here
-     */
-    public static function is_changed(int $blockinstanceid, activity $activity, int $localcmid): bool {
-        $pulledat = history::pulled_at($blockinstanceid, $activity->cmid, $localcmid);
-
-        return $pulledat !== null && self::changed_since($activity, $pulledat);
-    }
-
-    /**
      * Was an activity modified after the run that pulled it started?
      *
      * Both times are compared as they are for the last synced marker: the
@@ -155,6 +141,7 @@ class syncer {
 
         $candidates = new sync_candidates();
         $candidates->since = $since;
+        $pulled = history::pulled_map($blockinstanceid);
 
         foreach ($found->activities as $activity) {
             $existing = self::find_existing($courseid, $activity->cmid);
@@ -163,7 +150,7 @@ class syncer {
                 // Whether this plugin put it there decides which it is. One is
                 // ordinary housekeeping; the other is something a person should
                 // look at, and was worth flagging before this list existed.
-                $pulledat = history::pulled_at($blockinstanceid, $activity->cmid, $existing);
+                $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
 
                 if ($pulledat === null) {
                     $candidates->collisions[] = $activity;
@@ -533,7 +520,19 @@ class syncer {
         }
 
         try {
-            self::sync_each($course, $record, $token, $activities, $result, $client, $chosen, $linked, $owned, $questionsonly);
+            self::sync_each(
+                $course,
+                $record,
+                $token,
+                $activities,
+                $result,
+                $client,
+                $chosen,
+                $linked,
+                $owned,
+                $questionsonly,
+                history::pulled_map($blockinstanceid)
+            );
 
             if ($sectionsprimed && $updatesections) {
                 section_map::update_existing($course);
@@ -577,6 +576,7 @@ class syncer {
      * @param int[] $linked remote course module id => the activity here that was just linked to it
      * @param int[] $owned remote course module id => the activity here, matched, that has its own ID number
      * @param int[] $questionsonly quizzes whose questions alone were chosen
+     * @param array $pulled what earlier runs pulled, as history::pulled_map() gives it
      * @return void
      */
     protected static function sync_each(
@@ -589,7 +589,8 @@ class syncer {
         ?array $chosen,
         array $linked,
         array $owned,
-        array $questionsonly
+        array $questionsonly,
+        array $pulled
     ): void {
         foreach ($activities as $activity) {
             // A quiz whose questions alone were chosen. Ticking the quiz as
@@ -609,7 +610,7 @@ class syncer {
             // still get their turn, and the run is still written to the
             // history, with the marker held because of the failure.
             try {
-                self::sync_activity($course, $record, $token, $activity, $result, $client, $chosen, $linked, $owned);
+                self::sync_activity($course, $record, $token, $activity, $result, $client, $chosen, $linked, $owned, $pulled);
             } catch (\Throwable $e) {
                 debugging('block_coursesync: unexpected failure on remote cmid ' . $activity->cmid . ': '
                     . $e->getMessage(), DEBUG_DEVELOPER);
@@ -631,6 +632,7 @@ class syncer {
      * @param int[]|null $chosen remote course module ids the teacher chose; null means everything
      * @param int[] $linked remote course module id => the activity here that was just linked to it
      * @param int[] $owned remote course module id => the activity here, matched, that has its own ID number
+     * @param array $pulled what earlier runs pulled, as history::pulled_map() gives it
      * @return void
      */
     protected static function sync_activity(
@@ -642,11 +644,9 @@ class syncer {
         ?http_client $client,
         ?array $chosen,
         array $linked,
-        array $owned
+        array $owned,
+        array $pulled
     ): void {
-        // The record is the block's own row, found by its block instance id.
-        $blockinstanceid = (int) $record->blockinstanceid;
-
         // Asked before the chosen set, and deliberately. Something this
         // plugin cannot handle was never on offer, so saying the teacher
         // chose to leave it out would be untrue - and worse, it would hold
@@ -699,7 +699,9 @@ class syncer {
             // A changed one was on the list, though, so leaving it unticked
             // is a choice like any other, and it is offered again.
             $existing = self::find_existing($course->id, $activity->cmid);
-            $alreadyhere = $existing > 0 && !self::is_changed($blockinstanceid, $activity, $existing);
+            $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
+            $changed = $pulledat !== null && self::changed_since($activity, $pulledat);
+            $alreadyhere = $existing > 0 && !$changed;
 
             $result->add_skipped(
                 $activity->name,
@@ -717,18 +719,20 @@ class syncer {
         $existing = self::find_existing($course->id, $activity->cmid);
 
         if ($chosen !== null && $existing > 0) {
-            if (self::is_changed($blockinstanceid, $activity, $existing)) {
-                self::handle_update($course, $record, $token, $activity, $existing, $result, $client);
-            } else if (history::was_pulled_here($blockinstanceid, $activity->cmid, $existing)) {
-                self::handle_update($course, $record, $token, $activity, $existing, $result, $client, true);
-            } else {
+            $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
+
+            if ($pulledat === null) {
                 self::copy_beside($course, $record, $token, $activity, $existing, $result, $client);
+            } else {
+                // Unchanged there, this is a fresh copy asked for anyway.
+                $recopy = !self::changed_since($activity, $pulledat);
+                self::handle_update($course, $record, $token, $activity, $existing, $result, $client, $recopy);
             }
 
             return;
         }
 
-        self::handle_one($course, $blockinstanceid, $record, $token, $activity, $result, $client);
+        self::handle_one($course, $record, $token, $activity, $result, $client, $pulled);
     }
 
     /**
@@ -825,22 +829,22 @@ class syncer {
      * Deal with one activity the source reported.
      *
      * @param \stdClass $course the destination course
-     * @param int $blockinstanceid
      * @param \stdClass $record the connection record
      * @param string $token
      * @param activity $activity what change detection reported
      * @param sync_result $result collects the outcome
      * @param http_client|null $client injected only by tests
+     * @param array $pulled what earlier runs pulled, as history::pulled_map() gives it
      * @return void
      */
     protected static function handle_one(
         \stdClass $course,
-        int $blockinstanceid,
         \stdClass $record,
         string $token,
         activity $activity,
         sync_result $result,
-        ?http_client $client = null
+        ?http_client $client,
+        array $pulled
     ): void {
         if (!handler_registry::supports($activity->modname)) {
             $result->add_skipped($activity->name, $activity->modname, $activity->cmid, 'syncskippedtype');
@@ -859,7 +863,7 @@ class syncer {
                 $activity->modname,
                 $activity->cmid,
                 $existing,
-                history::was_pulled_here($blockinstanceid, $activity->cmid, $existing)
+                isset($pulled[(int) $activity->cmid][$existing])
                     ? 'conflictchangedupstream'
                     : 'conflictlocalactivity'
             );

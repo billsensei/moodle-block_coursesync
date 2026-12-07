@@ -5871,3 +5871,32 @@ and the run goes on against the old version). Mutations were run in a copy of th
 **Checked.** PHPUnit 798 `--fail-on-warning` on 5.0-5.3 (5.3: 4048 assertions, 1 skipped; older: 4017, 5 skipped, the
 four new tests skip there); Behat 69 / 1778 on 5.0-5.3; all static steps with 4.5.13 on 5.1; each of the four code changes,
 removed alone, failed one new test. **Not tried:** a live pull between two sites, MariaDB, Chrome Behat.
+
+## Phase 120 - Sync history read once, and no longer capped at 200 runs (v1.36.5-beta, build 2026120701), 2026-12-07
+
+**Ask.** The user ran the performance skill on the plugin, then "Fix 1 and 2 together".
+
+**Finding 1 (speed).** `history::pulled_at()` loaded and JSON-decoded up to 200 run rows on every call, and was called for
+each activity: once in `list_candidates()`, up to twice in `sync_activity()`.
+
+**Finding 2 (wrong result).** The 200 limit meant a copy last pulled more than 200 content runs ago was no longer known
+as the plugin's: listed as a collision, source changes not flagged, and ticking it added a second copy beside it. Runs
+that pulled nothing counted towards the 200. Phase 95 had noted "limited to 50/200" as a bound and not seen this.
+
+**Fix.** `history::pulled_map()` reads every content run once (recordset, newest first, `??=` so the latest run wins).
+`list_candidates()` and `run_locked()` take it once and hand it down; `syncer::is_changed()` is gone. `pulled_at()` and
+`was_pulled_here()` stay, over the map, for single questions.
+
+**Why no cache.** A memo or MUC cache would have to be cleared by everything that writes or deletes run rows (privacy
+provider, observer, block deletion, tests that edit rows between two syncs). A value that lives only for one call chain
+needs none of that. It matches the old behaviour in a run: the run's own copies reach the table only in `finish()`.
+
+**Still per activity.** `find_existing()` and `copy_update::has_people_data()` query once per activity, so the preview's
+query count still grows with the course. The new query test reports the activities as subsections (updated in place, so
+no people's data check) and asserts at most one extra query per extra activity.
+
+**Checked.** The five new tests failed on the old code; putting the limit back, overwriting instead of `??=`, and asking
+the history inside the loop each failed a test (mutated copy mounted over the plugin). PHPUnit 803 `--fail-on-warning`
+on 5.0-5.3; phplint, phpcs, phpdoc, validate, savepoints with 4.5.13 on 5.1. Behat 69 / 1778 on 5.0-5.3.
+**Not tried:** a live sync between two sites, MariaDB, Chrome Behat, any timing measurement; mustache and grunt (no
+template, JavaScript or feature file changed).

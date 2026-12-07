@@ -269,6 +269,9 @@ class history {
      * this plugin created and has since diverged is a different problem from one
      * a teacher made that happens to carry the same ID number.
      *
+     * For one question. Anything asking about several activities takes
+     * pulled_map() once instead.
+     *
      * @param int $blockinstanceid
      * @param int $remotecmid course module id on the source site
      * @param int $localcmid course module id on this site
@@ -281,9 +284,7 @@ class history {
     /**
      * When did the run that pulled this local copy start?
      *
-     * That is what a copy is compared against to tell whether the source has
-     * changed since: the run asked the source for it after this time, so
-     * anything modified later is newer than the copy.
+     * For one question, as was_pulled_here() is.
      *
      * @param int $blockinstanceid
      * @param int $remotecmid course module id on the source site
@@ -291,30 +292,46 @@ class history {
      * @return int|null null when no run pulled it
      */
     public static function pulled_at(int $blockinstanceid, int $remotecmid, int $localcmid): ?int {
+        return self::pulled_map($blockinstanceid)[$remotecmid][$localcmid] ?? null;
+    }
+
+    /**
+     * Every copy this block's runs have pulled, and when.
+     *
+     * The time is when the latest run that pulled the copy started. That is
+     * what a copy is compared against to tell whether the source has changed
+     * since: the run asked the source for it after this time, so anything
+     * modified later is newer than the copy.
+     *
+     * Every run is read, however old: a copy nobody has touched for a long
+     * time is still this plugin's. Not cached, so a caller sees the history as
+     * it stands when it asks.
+     *
+     * @param int $blockinstanceid
+     * @return array remote course module id => [local course module id => time]
+     */
+    public static function pulled_map(int $blockinstanceid): array {
         global $DB;
 
         // Grade pulls list activities too, but they did not copy them.
-        $records = $DB->get_records(
+        $records = $DB->get_recordset(
             'block_coursesync_run',
             ['blockinstanceid' => $blockinstanceid, 'kind' => self::KIND_ACTIVITIES],
             'timestarted DESC, id DESC',
-            'id, timestarted, pulled',
-            0,
-            200
+            'id, timestarted, pulled'
         );
+        $map = [];
 
         foreach ($records as $record) {
             foreach (self::decode($record->pulled) as $item) {
-                if (
-                    (int) ($item['remotecmid'] ?? 0) === $remotecmid
-                        && (int) ($item['localcmid'] ?? 0) === $localcmid
-                ) {
-                    return (int) $record->timestarted;
-                }
+                // Newest first, so the first time seen for a copy stands.
+                $map[(int) ($item['remotecmid'] ?? 0)][(int) ($item['localcmid'] ?? 0)] ??= (int) $record->timestarted;
             }
         }
 
-        return null;
+        $records->close();
+
+        return $map;
     }
 
     /**
