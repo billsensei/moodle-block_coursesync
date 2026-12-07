@@ -206,6 +206,13 @@ class block_coursesync extends block_base {
 
         $this->content->text = $this->connection_summary($connection, $cansync, $canconfigure);
 
+        if (($cansync || $canconfigure) && \block_coursesync\remote_url::is_unencrypted($connection->remoteurl)) {
+            $this->content->text = html_writer::div(
+                get_string('insecurehttp', 'block_coursesync'),
+                'alert alert-warning small'
+            ) . $this->content->text;
+        }
+
         return $this->content;
     }
 

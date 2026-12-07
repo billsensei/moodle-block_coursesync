@@ -55,6 +55,38 @@ class remote_url {
     public const ALLOW_PRIVATE_FLAG = 'block_coursesync_allowprivateurls';
 
     /**
+     * The config.php flag that permits plain http on a local network, for testing.
+     *
+     * Set `$CFG->block_coursesync_allowhttp = true;` together with the private
+     * address flag. The token and any student data then cross the network
+     * unencrypted. Only an address in LOCAL_RANGES may be called this way,
+     * whatever the flags say. The request-time check asks again, so removing
+     * the line stops addresses already saved.
+     *
+     * @var string
+     */
+    public const ALLOW_HTTP_FLAG = 'block_coursesync_allowhttp';
+
+    /**
+     * The only addresses plain http may reach: local networks and this machine.
+     *
+     * Deliberately not BLOCKED_RANGES, which also holds link-local addresses
+     * (the cloud metadata endpoint) and IPv6 forms that carry a public IPv4
+     * address. 100.64.0.0/10 is what Tailscale and similar private networks use.
+     *
+     * @var string[]
+     */
+    public const LOCAL_RANGES = [
+        '10.0.0.0/8',
+        '100.64.0.0/10',
+        '127.0.0.0/8',
+        '172.16.0.0/12',
+        '192.168.0.0/16',
+        '::1',
+        'fc00::/7',
+    ];
+
+    /**
      * Address ranges a remote site may not live on, unless the override is set.
      *
      * Loopback and private ranges would let the address point back at this
@@ -155,8 +187,12 @@ class remote_url {
             return 'errorurlmalformed';
         }
 
-        if ($scheme !== 'https') {
-            return 'errorurlnothttps';
+        if ($scheme === 'http') {
+            $host = strtolower(trim($parts['host'], '[]'));
+
+            if (!self::http_enabled() || !self::all_local(self::resolve($host))) {
+                return 'errorurlnothttps';
+            }
         }
 
         // Credentials in the URL would end up in logs and error messages.
@@ -231,7 +267,7 @@ class remote_url {
      *         string identifier if refused (including a name that gives no
      *         address to check); and a CURLOPT_RESOLVE entry
      *         ("host:port:address"), or null when there is nothing to pin (an
-     *         address given as an IP, or private addresses allowed)
+     *         address given as an IP, or https with private addresses allowed)
      */
     public static function check_and_pin(string $url): array {
         $parts = parse_url($url);
@@ -240,21 +276,41 @@ class remote_url {
             return ['error' => 'errorurlmalformed', 'resolve' => null];
         }
 
-        if (self::private_addresses_allowed()) {
+        // The scheme is asked about on every request, not only when the address
+        // was saved.
+        $scheme = strtolower($parts['scheme']);
+        $plain = $scheme === 'http';
+
+        if ($scheme !== 'https' && !($plain && self::http_enabled())) {
+            return ['error' => 'errorurlnothttps', 'resolve' => null];
+        }
+
+        if (!$plain && self::private_addresses_allowed()) {
             return ['error' => null, 'resolve' => null];
         }
 
         $host = strtolower(trim($parts['host'], '[]'));
 
-        if (in_array($host, self::BLOCKED_HOSTS, true)) {
+        if (!$plain && in_array($host, self::BLOCKED_HOSTS, true)) {
             return ['error' => 'errorurlprivate', 'resolve' => null];
         }
 
+        // Looked up once: what is checked here is what gets pinned below.
         $addresses = self::resolve($host);
 
-        foreach ($addresses as $address) {
-            if (self::is_blocked_address($address)) {
+        if ($plain) {
+            if ($addresses !== [] && !self::all_local($addresses)) {
+                return ['error' => 'errorurlnothttps', 'resolve' => null];
+            }
+
+            if (!self::private_addresses_allowed()) {
                 return ['error' => 'errorurlprivate', 'resolve' => null];
+            }
+        } else {
+            foreach ($addresses as $address) {
+                if (self::is_blocked_address($address)) {
+                    return ['error' => 'errorurlprivate', 'resolve' => null];
+                }
             }
         }
 
@@ -272,7 +328,7 @@ class remote_url {
             return ['error' => 'errorurlunresolvable', 'resolve' => null];
         }
 
-        $port = (int) ($parts['port'] ?? (strtolower($parts['scheme']) === 'http' ? 80 : 443));
+        $port = (int) ($parts['port'] ?? ($plain ? 80 : 443));
         $address = $addresses[0];
 
         if (str_contains($address, ':')) {
@@ -340,19 +396,10 @@ class remote_url {
      * @return bool
      */
     protected static function is_blocked_address(string $address): bool {
-        $address = strtolower(trim($address, '[]'));
+        $address = self::unmap($address);
 
         if (in_array($address, self::BLOCKED_ADDRESSES, true)) {
             return true;
-        }
-
-        // An IPv4-mapped address (::ffff:a.b.c.d) is judged as the IPv4 address
-        // inside it. address_in_subnet() does this for the ranges but misses
-        // the all-zeros address, which BLOCKED_ADDRESSES has to name.
-        $packed = @inet_pton($address);
-
-        if ($packed !== false && strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
-            return self::is_blocked_address(inet_ntop(substr($packed, 12)));
         }
 
         foreach (self::BLOCKED_RANGES as $range) {
@@ -362,6 +409,73 @@ class remote_url {
         }
 
         return false;
+    }
+
+    /**
+     * Write an address in the one form the lists above are matched against.
+     *
+     * An IPv4-mapped address (::ffff:a.b.c.d) is judged as the IPv4 address
+     * inside it. address_in_subnet() does this for ranges but misses the
+     * all-zeros address, which BLOCKED_ADDRESSES has to name.
+     *
+     * @param string $address an IPv4 or IPv6 address
+     * @return string
+     */
+    protected static function unmap(string $address): string {
+        $address = strtolower(trim($address, '[]'));
+        $packed = @inet_pton($address);
+
+        if ($packed !== false && strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+            return inet_ntop(substr($packed, 12));
+        }
+
+        return $address;
+    }
+
+    /**
+     * Is every one of these addresses on a local network? None at all is not.
+     *
+     * @param string[] $addresses
+     * @return bool
+     */
+    protected static function all_local(array $addresses): bool {
+        foreach ($addresses as $address) {
+            $address = self::unmap($address);
+            $local = false;
+
+            foreach (self::LOCAL_RANGES as $range) {
+                $local = $local || address_in_subnet($address, $range);
+            }
+
+            if (!$local) {
+                return false;
+            }
+        }
+
+        return $addresses !== [];
+    }
+
+    /**
+     * Has this site been told that plain http is acceptable on a local network?
+     *
+     * @return bool
+     */
+    public static function http_enabled(): bool {
+        global $CFG;
+
+        $flag = self::ALLOW_HTTP_FLAG;
+
+        return !empty($CFG->$flag);
+    }
+
+    /**
+     * Would calls to this address travel unencrypted?
+     *
+     * @param string $url a stored site address
+     * @return bool
+     */
+    public static function is_unencrypted(string $url): bool {
+        return str_starts_with(strtolower($url), 'http://');
     }
 
     /**
@@ -414,11 +528,9 @@ class remote_url {
     public static function normalise(string $url): string {
         $parts = parse_url(trim($url));
 
-        // The scheme is kept rather than assumed. validate() has already
-        // insisted on https for anything a user saved, so this only matters for
-        // an address set up some other way - a test fixture, for instance - and
-        // silently rewriting it would send a request somewhere it was not asked
-        // to go.
+        // The scheme is kept rather than assumed: silently rewriting it would
+        // send a request somewhere it was not asked to go. Which schemes may be
+        // used is decided by validate() and check_and_pin().
         $scheme = strtolower($parts['scheme'] ?? 'https');
         $normalised = $scheme . '://' . strtolower($parts['host']);
 

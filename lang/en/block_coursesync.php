@@ -223,6 +223,7 @@ $string['historysubmissioncountsevery'] = 'Submission attempts pulled: {$a->pull
 $string['historytitle'] = 'Sync history';
 $string['historyunknownuser'] = 'a user who no longer exists';
 $string['historyview'] = 'View sync history';
+$string['insecurehttp'] = 'This connection uses http://, so the token and any student data it carries are not encrypted. Use it for testing only, with made-up students.';
 $string['lastchecked'] = 'Last checked {$a}';
 $string['lastcheckedlabel'] = 'Last checked';
 $string['lastsyncat'] = 'Last synced {$a}';

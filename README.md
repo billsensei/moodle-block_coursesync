@@ -74,8 +74,9 @@ is configured.
 
 * Moodle 5.0 (2025041400 or later) up to 5.3
 * PHP 8.2+
-* HTTPS on the source site. The destination refuses to store a plain `http://`
-  address, so a token can never be sent unencrypted.
+* HTTPS on the source site. The destination refuses a plain `http://` address, so
+  a token is never sent unencrypted - unless a server administrator switches on
+  [plain HTTP for local network testing](docs/INSTALL.md#testing-over-plain-http-on-a-local-network).
 
 ## Installation
 

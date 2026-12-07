@@ -32,10 +32,14 @@ things worth checking before teachers touch it.
 **On the destination site**
 
 - [ ] Reachable over HTTPS with a certificate the destination will accept
+      (a local test with made-up students can use
+      [plain HTTP](INSTALL.md#testing-over-plain-http-on-a-local-network) instead)
 - [ ] The source's port is in **cURL allowed ports** if it is not 443
 - [ ] The source's address is not covered by **cURL blocked hosts**
 - [ ] `$CFG->block_coursesync_allowprivateurls` is **not** set unless the source
       genuinely sits on a private network
+- [ ] `$CFG->block_coursesync_allowhttp` is **not** set on any site with real
+      students
 - [ ] `<dataroot>/secret/key/` is readable by the web server user — see below
 
 **If the pilot includes grades** (optional — leave all of this off otherwise)

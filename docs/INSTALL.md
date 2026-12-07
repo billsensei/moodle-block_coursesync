@@ -26,7 +26,8 @@ configured.
   and PHP 8.2 or later (8.3 or later for Moodle 5.2 and 5.3).
 - **The source site must be reachable over HTTPS with a valid certificate.**
   Course Sync refuses plain `http`, because the access token would travel in
-  clear text.
+  clear text. For testing on a local network only, see
+  [Testing over plain HTTP](#testing-over-plain-http-on-a-local-network).
 - Administrator access to both sites.
 - An account on the source site to act as the sync service account. A dedicated
   account is better than a person's login: it makes the access easy to audit and
@@ -231,6 +232,37 @@ credentials embedded in the URL are still refused.
 It is a `config.php` flag rather than an administration setting on purpose:
 turning off a protection against the server reaching its own network should need
 access to the server. **Do not set it on a production site.**
+
+### Testing over plain HTTP on a local network
+
+So that test servers can be set up without certificates. **For testing only:**
+the access token, the course content and any student data cross the network
+unencrypted. Use made-up students and a token you will delete afterwards.
+
+1. Install the same plugin version on both sites. There is no separate download.
+2. On the **destination** site only, add both lines to `config.php`, above the
+   `require_once(__DIR__ . '/lib/setup.php');` line:
+
+   ```php
+   $CFG->block_coursesync_allowprivateurls = true;
+   $CFG->block_coursesync_allowhttp = true;
+   ```
+
+3. On the destination, under *Site administration → General → Security → HTTP
+   security*, remove the source's range from **cURL blocked hosts** (Moodle blocks
+   private ranges by default), and add its port to **cURL allowed ports** if it is
+   not 80.
+4. Set up the connection as usual, with an `http://` address. The block and the
+   setup pages show a warning while the connection is unencrypted.
+
+Plain HTTP works only to an address on a local network: `10.x.x.x`,
+`172.16.x.x`–`172.31.x.x`, `192.168.x.x`, `100.64.x.x`–`100.127.x.x`
+(Tailscale and similar), the server itself, or an IPv6 `fc00::/7` address. A host
+name works if every address it gives is one of those. Public addresses are always
+refused.
+
+**To switch it off,** remove the `allowhttp` line. Saved `http://` connections
+stop working at once. Then delete the token on the source site and make a new one.
 
 ## What the plugin stores
 

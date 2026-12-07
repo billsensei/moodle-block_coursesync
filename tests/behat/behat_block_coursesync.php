@@ -201,10 +201,8 @@ class behat_block_coursesync extends behat_base {
     /**
      * Record the remote site address on a course's Course Sync block.
      *
-     * This stands in for the first step of the setup wizard, which cannot be
-     * driven here: that step requires an https address and the Behat site is
-     * served over plain http. Everything from the token onwards is done through
-     * the interface by the scenario itself.
+     * This stands in for the first step of the setup wizard. Everything from the
+     * token onwards is done through the interface by the scenario itself.
      *
      * @Given /^the Course Sync block in course "(?P<shortname>(?:[^"]|\\")*)" points at this site$/
      * @param string $shortname

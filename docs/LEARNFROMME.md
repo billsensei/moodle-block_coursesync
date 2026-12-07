@@ -5900,3 +5900,25 @@ the history inside the loop each failed a test (mutated copy mounted over the pl
 on 5.0-5.3; phplint, phpcs, phpdoc, validate, savepoints with 4.5.13 on 5.1. Behat 69 / 1778 on 5.0-5.3.
 **Not tried:** a live sync between two sites, MariaDB, Chrome Behat, any timing measurement; mustache and grunt (no
 template, JavaScript or feature file changed).
+
+## Phase 121 - Plain HTTP for local network testing (v1.37.0-beta, build 2026120702), 2026-12-07
+
+**Ask.** The user tests on a local network and does not want to set up TLS for every new server, and wants others to be
+able to help. This replaces the phase 2 decision (https only, no escape hatch), by the user's choice.
+
+**Chosen.** One build, not a second HTTP download: `$CFG->block_coursesync_allowhttp` (config.php only), which also needs
+`allowprivateurls`. A warning shows on the block and setup pages for an `http://` connection.
+
+**Ported from the temporary test build (phase 114 on branch testing-http), with two faults of that build fixed.**
+It treated any "blocked" address as local, which includes 169.254.x and the 6to4 and NAT64 spellings of public
+addresses: http now has its own `LOCAL_RANGES`. And it resolved a name twice, pinning the second, unchecked answer.
+
+**Also closed.** `check_and_pin()` never looked at the scheme, so a saved `http://` address was called whatever the
+rules said. Behat's self-pointing connections relied on that: CI and the test sites' configs now set the new flag.
+
+**Traps.** A connection with no token is "not configured", so the first warning test saw no warning. In the live test a
+temporary config gave `behat_wwwroot` the same value as `wwwroot` (every request answers "Behat config error", reported
+as errornotmoodle), and `sed -i` on a bind-mounted file left the container reading the old one.
+
+**Checked.** Each of five protections removed in turn failed a test. PHPUnit 806 on 5.0-5.3 and flag-free on 5.1; Behat
+69 / 1778 on 5.0-5.3; gates with the newest toolkit; live pull web-e (5.2) to web-a (5.1) over http.

@@ -130,18 +130,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci phpunit --fail-on-warning
 
-      # The Behat scenarios use the test site as its own sync source, and
-      # Course Sync refuses to call a loopback address unless a site
-      # administrator sets this flag in config.php (docs/INSTALL.md). Behat's web
-      # requests are served by the web server, which reads config.php, so a step
-      # definition cannot set it. Added after PHPUnit on purpose: the SSRF unit
-      # tests must run without it. The grep fails the job if the edit did not
-      # land, so a silent no-op cannot pass for success.
+      # The Behat scenarios use the test site as its own sync source, over plain
+      # http on a loopback address. Course Sync refuses that unless a site
+      # administrator sets these two flags in config.php (docs/INSTALL.md). Behat's
+      # web requests are served by the web server, which reads config.php, so a
+      # step definition cannot set them. Added after PHPUnit on purpose: the SSRF
+      # unit tests must run without them. The greps fail the job if the edit did
+      # not land, so a silent no-op cannot pass for success.
       - name: Allow the Behat site to sync from itself
         if: ${{ !cancelled() }}
         run: |
-          sed -i "/^require_once(__DIR__ *\. *'\/lib\/setup.php');/i \$CFG->block_coursesync_allowprivateurls = true;\n\$CFG->behat_extraallowedsettings = ['block_coursesync_allowprivateurls'];" moodle/config.php
+          sed -i "/^require_once(__DIR__ *\. *'\/lib\/setup.php');/i \$CFG->block_coursesync_allowprivateurls = true;\n\$CFG->block_coursesync_allowhttp = true;\n\$CFG->behat_extraallowedsettings = ['block_coursesync_allowprivateurls', 'block_coursesync_allowhttp'];" moodle/config.php
           grep -q "block_coursesync_allowprivateurls = true" moodle/config.php
+          grep -q "block_coursesync_allowhttp = true" moodle/config.php
 
       - name: Behat features
         id: behat

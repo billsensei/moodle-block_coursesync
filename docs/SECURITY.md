@@ -512,6 +512,23 @@ $CFG->block_coursesync_allowprivateurls = true;
 Relaxes the private-address rules in layers 1 and 2, and nothing else — `http`,
 bad schemes and embedded credentials are still refused.
 
+### Plain HTTP for testing
+
+```php
+// config.php
+$CFG->block_coursesync_allowhttp = true;
+```
+
+With **both** flags, layers 1 and 2 also accept `http`, but only where every
+address of the host is in `remote_url::LOCAL_RANGES` (RFC 1918, carrier-grade
+NAT, loopback, IPv6 unique local). That list is separate from the refused ranges
+on purpose: link-local (cloud metadata) and IPv6 spellings of public addresses
+are not "local". The name is looked up once and the checked address pinned.
+
+Layer 2 checks the scheme on every request, so removing the flag stops saved
+`http` addresses. The token and everything synced then travel unencrypted and can
+be read or altered by anyone on that network.
+
 It is a config.php flag rather than an administration setting on purpose:
 switching off a protection against the server being used to reach its own network
 should need access to the server, not a checkbox that comes with any compromised
@@ -527,7 +544,7 @@ administrator account.
 | In the UI | Entered into a `password` element, never set as form data, never rendered back. Only the last four characters are kept in the clear, as a hint |
 | In logs | Never logged. `remote_client::redact()` strips anything token-shaped from transport error messages before they reach `debugging()` |
 | In backtraces | Moodle's `format_backtrace()` prints `line N of file: call to Class::method()` with no arguments, so a token passed as a parameter does not appear. The plugin never calls `getTraceAsString()` |
-| In transit | POST body over HTTPS with certificate verification; never in a URL |
+| In transit | POST body over HTTPS with certificate verification; never in a URL. Unencrypted only with the testing flag above |
 
 ## Remote content is untrusted
 

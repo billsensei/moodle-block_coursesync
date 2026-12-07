@@ -154,6 +154,45 @@ final class block_coursesync_test extends advanced_testcase {
     }
 
     /**
+     * A plain http connection is called out to those who can use it, and to
+     * nobody else; an https one is not.
+     */
+    #[CoversNothing]
+    public function test_get_content_warns_about_plain_http(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_block('coursesync', [
+            'parentcontextid' => \context_course::instance($course->id)->id,
+        ]);
+        $instance = $DB->get_record('block_instances', ['blockname' => 'coursesync'], '*', MUST_EXIST);
+        $page = new \moodle_page();
+        $page->set_context(\context_course::instance($course->id));
+        $page->set_course($course);
+        $page->set_url('/course/view.php', ['id' => $course->id]);
+
+        $warning = get_string('insecurehttp', 'block_coursesync');
+        $text = function () use ($instance, $page): string {
+            return block_instance('coursesync', $instance, $page)->get_content()->text;
+        };
+
+        connection::set_url($instance->id, $course->id, 'https://source.example.edu');
+        connection::set_token($instance->id, 'abc123');
+        $this->assertStringNotContainsString($warning, $text());
+
+        connection::set_url($instance->id, $course->id, 'http://192.168.56.10');
+        connection::set_token($instance->id, 'abc123');
+        $this->assertStringContainsString($warning, $text());
+
+        $this->setUser($student);
+        $this->assertStringNotContainsString($warning, $text());
+    }
+
+    /**
      * Editing the block is not setting up its connection: a teacher without
      * the setup permission cannot point it anywhere through the block form.
      */

@@ -286,4 +286,86 @@ final class remote_url_ssrf_test extends advanced_testcase {
             remote_url::check_and_pin('https://source.example.edu:8443/webservice/rest/server.php')
         );
     }
+
+    /**
+     * Plain http reaches a local address only with both flags, at save time and
+     * again before each request.
+     */
+    public function test_http_to_a_local_address_needs_both_flags(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $url = 'http://192.168.56.10';
+        $endpoint = $url . '/webservice/rest/server.php';
+        $http = remote_url::ALLOW_HTTP_FLAG;
+        $private = remote_url::ALLOW_PRIVATE_FLAG;
+        unset($CFG->$http, $CFG->$private);
+
+        // Neither flag.
+        $this->assertSame('errorurlnothttps', remote_url::validate($url));
+        $this->assertSame('errorurlnothttps', remote_url::check_before_request($endpoint));
+
+        // The private address flag alone does not allow http.
+        $CFG->$private = true;
+        $this->assertSame('errorurlnothttps', remote_url::validate($url));
+        $this->assertSame('errorurlnothttps', remote_url::check_before_request($endpoint));
+
+        // The http flag alone is not enough to reach a private address.
+        unset($CFG->$private);
+        $CFG->$http = true;
+        $this->assertSame('errorurlprivate', remote_url::validate($url));
+        $this->assertSame('errorurlprivate', remote_url::check_before_request($endpoint));
+
+        // Both.
+        $CFG->$private = true;
+        foreach (['10.1.2.3', '100.64.0.1', '127.0.0.1', '172.16.0.1', '192.168.56.10', '[::1]', '[fd00::1]'] as $host) {
+            $this->assertNull(remote_url::validate("http://{$host}"), $host);
+            $this->assertSame(
+                ['error' => null, 'resolve' => null],
+                remote_url::check_and_pin("http://{$host}/webservice/rest/server.php"),
+                $host
+            );
+        }
+
+        // Taking the flag away stops an address already saved, and https is unaffected.
+        unset($CFG->$http);
+        $this->assertSame('errorurlnothttps', remote_url::check_before_request($endpoint));
+        $this->assertNull(remote_url::check_before_request('https://192.168.56.10/webservice/rest/server.php'));
+    }
+
+    /**
+     * Whatever the flags say, http never reaches an address that is not on a
+     * local network, and other schemes stay refused.
+     */
+    public function test_http_never_leaves_the_local_network(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $http = remote_url::ALLOW_HTTP_FLAG;
+        $private = remote_url::ALLOW_PRIVATE_FLAG;
+        $CFG->$http = true;
+        $CFG->$private = true;
+
+        $hosts = [
+            '203.0.113.10',
+            'source.example.edu',
+            // The cloud metadata endpoint, and IPv6 spellings of a public address.
+            '169.254.169.254',
+            '[2002:cb00:710a::1]',
+            '[64:ff9b::cb00:710a]',
+            '[::ffff:203.0.113.10]',
+        ];
+
+        foreach ($hosts as $host) {
+            $this->assertSame('errorurlnothttps', remote_url::validate("http://{$host}"), $host);
+            $this->assertSame('errorurlnothttps', remote_url::check_before_request("http://{$host}/server.php"), $host);
+        }
+
+        $this->assertSame('errorurlnothttps', remote_url::validate('http://nothing.invalid'));
+        $this->assertSame('errorurlunresolvable', remote_url::check_before_request('http://nothing.invalid/server.php'));
+        $this->assertSame('errorurlbadscheme', remote_url::validate('ftp://192.168.56.10'));
+        $this->assertSame('errorurlnothttps', remote_url::check_before_request('ftp://192.168.56.10/'));
+    }
 }

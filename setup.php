@@ -205,6 +205,10 @@ foreach ($steps as $number => $label) {
 }
 echo html_writer::tag('ul', $items, ['class' => 'list-group list-group-horizontal-md mb-4']);
 
+if (\block_coursesync\remote_url::is_unencrypted($record->remoteurl ?? '')) {
+    echo $OUTPUT->notification(get_string('insecurehttp', 'block_coursesync'), 'warning', false);
+}
+
 if ($step === 1) {
     echo html_writer::tag('p', get_string('setupstep1intro', 'block_coursesync'));
     $urlform->display();
