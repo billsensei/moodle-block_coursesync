@@ -806,6 +806,9 @@ Not done on purpose: other feedback plugins (files, offline, rubrics, annotated
 PDF), the grader's identity, earlier attempts, scales, team assignments, marker
 allocation and extensions.
 
+The workflow state is released **before** `update_grade()`, which sends the
+gradebook nothing while the state still holds the mark back.
+
 Tests: `tests/local/mark_fixtures.php` gives marks through `update_grade()` and the
 comments plugin's table. `marks_pull_test` drives the real source functions on the
 same site (as the submissions test does); `external/get_marks_test` covers the
@@ -989,6 +992,14 @@ never against the repository.
   can be pulled separately (see "Assignment submissions"): the latest submitted
   attempt only, never drafts or team assignments, and not the grader's marks
   or feedback comments. Those activities carry what a teacher set up, not what anyone did.
+- Settings newer than Moodle 5.0 (assignment `markercount`,
+  `optionalmarkercount`, `multimarkmethod`, `multimarkrounding`; quiz
+  `duedate`) are always sent, with an empty or neutral value from a source that
+  lacks the column, and ignored by a destination that lacks it, which says so
+  (`syncassignmarkersdropped`, `syncquizduedatedropped`). Check the column
+  (`$DB->get_columns()`), not a constant: 5.2 has the multiple marking constants
+  but no `optionalmarkercount`. `assign::add_instance()` stores a marker count
+  only when `multimarkmethod` is set too.
 - A database's custom CSS and JavaScript are refused on purpose; see
   `SECURITY.md`.
 - A lesson's password is not carried, and `usepassword` is turned off with it.

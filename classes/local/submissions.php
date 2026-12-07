@@ -287,4 +287,28 @@ class submissions {
 
         return $course;
     }
+
+    /**
+     * This plugin's records of what it pulled into one assignment, read once for
+     * every student of a pull.
+     *
+     * Only for the plugin's own tables, which nothing but a pull writes, and one
+     * pull at a time. What students and teachers can change during a long pull
+     * is read when the student's turn comes.
+     *
+     * @param string $table block_coursesync_submission or block_coursesync_mark
+     * @param int $assignid
+     * @return array<int, array<int, \stdClass>> user id => attempt number => record
+     */
+    public static function pulled_records(string $table, int $assignid): array {
+        global $DB;
+
+        $records = [];
+
+        foreach ($DB->get_records($table, ['assignid' => $assignid], 'attemptnumber ASC, id ASC') as $record) {
+            $records[(int) $record->userid][(int) $record->attemptnumber] = $record;
+        }
+
+        return $records;
+    }
 }

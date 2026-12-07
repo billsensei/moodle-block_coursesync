@@ -352,6 +352,8 @@ class submission_pull {
                 self::warn_if_too_many_attempts($result, $cm, $item, $students);
             }
 
+            $run->ledgers = submissions::pulled_records('block_coursesync_submission', (int) $cm->instance);
+
             foreach ($item->submissions as $submission) {
                 $student = $students[$submission->username] ?? null;
 
@@ -479,8 +481,6 @@ class submission_pull {
         \stdClass $submission,
         \stdClass $student
     ): \stdClass {
-        global $DB;
-
         $assignid = (int) $cm->instance;
         $context = \context_module::instance($cm->id);
         $entry = self::entry($cm, $student, grade_pull_result::SKIPPED, null);
@@ -490,13 +490,9 @@ class submission_pull {
         // A student whose attempts were pulled one by one is not touched by a
         // pull of the latest alone: it writes the newest as attempt 0, over the
         // real attempt 0.
-        $pulledbefore = $DB->record_exists_select(
-            'block_coursesync_submission',
-            'assignid = :assignid AND userid = :userid AND attemptnumber > 0',
-            ['assignid' => $assignid, 'userid' => $student->id]
-        );
+        $ledgers = $run->ledgers[(int) $student->id] ?? [];
 
-        if ($pulledbefore) {
+        if ($ledgers && max(array_keys($ledgers)) > 0) {
             $entry->reason = 'subreasonattemptsdone';
 
             return $entry;
@@ -510,10 +506,7 @@ class submission_pull {
             return $entry;
         }
 
-        $ledger = $DB->get_record(
-            'block_coursesync_submission',
-            ['assignid' => $assignid, 'userid' => $student->id, 'attemptnumber' => 0]
-        );
+        $ledger = $ledgers[0] ?? false;
         $local = self::local_submission($assignid, (int) $student->id);
         [$outcome, $reason] = self::classify($submission, $ledger, $local, $context);
         $entry->outcome = $outcome;
@@ -556,13 +549,7 @@ class submission_pull {
 
         $assignid = (int) $cm->instance;
         $context = \context_module::instance($cm->id);
-        $by = ['assignid' => $assignid, 'userid' => $student->id];
-        $ledgers = [];
-
-        foreach ($DB->get_records('block_coursesync_submission', $by) as $record) {
-            $ledgers[(int) $record->attemptnumber] = $record;
-        }
-
+        $ledgers = $run->ledgers[(int) $student->id] ?? [];
         $locals = [];
 
         foreach (

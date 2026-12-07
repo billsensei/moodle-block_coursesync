@@ -95,6 +95,9 @@ class quiz_handler extends activity_handler {
      */
     protected bool $questionsyncfailed = false;
 
+    /** @var bool whether the source's due date has nowhere to go on this site */
+    protected bool $duedatedropped = false;
+
     /**
      * The activity type this handler is responsible for.
      *
@@ -131,6 +134,9 @@ class quiz_handler extends activity_handler {
         // decimal places, so it travels as a number rather than through the
         // loop above.
         $settings['grade'] = (string) (float) ($instance->grade ?? 0);
+
+        // A due date is new in Moodle 5.3; an older site has none to send.
+        $settings['duedate'] = (string) ($instance->duedate ?? 0);
 
         // The settings that are words rather than numbers. Each is checked
         // against what this site has when it is read back.
@@ -530,6 +536,8 @@ class quiz_handler extends activity_handler {
         // the way it is in an assignment, it is simply not a grade.
         $data->grade = max(0.0, (float) $payload->setting('grade', '0'));
 
+        $this->add_due_date($data, $payload);
+
         $data->overduehandling = self::clean_choice(
             $payload->setting('overduehandling'),
             ['autosubmit', 'graceperiod', 'autoabandon'],
@@ -553,6 +561,28 @@ class quiz_handler extends activity_handler {
         }
 
         return $data;
+    }
+
+    /**
+     * DESTINATION SIDE. The due date, where this site's quizzes have one.
+     *
+     * The quiz settings form refuses a due date outside the open and close
+     * times, but quiz_add_instance() does not check, so one like that is left
+     * unset here rather than stored where no teacher could have put it.
+     *
+     * @param \stdClass $data the data for quiz_add_instance(), times already set
+     * @param activity_payload $payload what the source site sent
+     * @return void
+     */
+    protected function add_due_date(\stdClass $data, activity_payload $payload): void {
+        global $DB;
+
+        $due = max(0, $payload->setting_int('duedate', 0));
+        $this->duedatedropped = $due > 0 && !isset($DB->get_columns('quiz')['duedate']);
+
+        $tooearly = $data->timeopen && $due <= $data->timeopen;
+        $toolate = $data->timeclose && $due > $data->timeclose;
+        $data->duedate = ($tooearly || $toolate) ? 0 : $due;
     }
 
     /**
@@ -767,11 +797,13 @@ class quiz_handler extends activity_handler {
      * @return array<string|array{0:string,1:mixed}>
      */
     public function notes(activity_payload $payload): array {
+        $dropped = $this->duedatedropped ? ['syncquizduedatedropped'] : [];
+
         if ($payload->children('slot') === []) {
-            return ['syncquiznoquestions'];
+            return array_merge(['syncquiznoquestions'], $dropped);
         }
 
-        $notes = ['syncqbanknoattempts'];
+        $notes = array_merge(['syncqbanknoattempts'], $dropped);
 
         if ($this->questionsyncfailed) {
             // Whatever else notes() would otherwise say is unreliable if

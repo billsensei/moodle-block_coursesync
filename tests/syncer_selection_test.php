@@ -709,8 +709,8 @@ final class syncer_selection_test extends advanced_testcase {
      * The history is read once for the whole list, not once for each activity.
      *
      * The activities are reported as subsections, which are updated where they
-     * stand, so the list asks nothing about people's data: all that is left to
-     * grow with the number of activities is the one query that finds each copy.
+     * stand, so the list asks nothing about people's data, and nothing is left
+     * to grow with the number of activities: the copies are read once too.
      */
     public function test_the_history_is_not_read_for_each_activity(): void {
         global $DB;
@@ -742,6 +742,6 @@ final class syncer_selection_test extends advanced_testcase {
         $few = $queries(5);
         $many = $queries(20);
 
-        $this->assertLessThanOrEqual(15, $many - $few);
+        $this->assertSame($few, $many);
     }
 }

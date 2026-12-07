@@ -234,7 +234,8 @@ class block_coursesync extends block_base {
 
         $out = html_writer::tag('p', get_string('statuscourse', 'block_coursesync', s($label)), ['class' => 'small']);
 
-        $lastsync = connection::get_last_sync($this->instance->id);
+        // From the row already read; zero means never, as in connection::get_last_sync().
+        $lastsync = (int) $connection->lastsync ?: null;
         $out .= html_writer::tag(
             'p',
             $lastsync === null

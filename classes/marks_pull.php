@@ -19,6 +19,7 @@ namespace block_coursesync;
 use block_coursesync\local\attempts;
 use block_coursesync\local\mark_writer;
 use block_coursesync\local\marks;
+use block_coursesync\local\submissions;
 use core\http_client;
 
 /**
@@ -314,6 +315,9 @@ class marks_pull {
                 $result->add(self::entry($cm, null, grade_pull_result::SKIPPED, 'markreason' . $item->attemptsreason));
             }
 
+            $run->subledgers = submissions::pulled_records('block_coursesync_submission', (int) $cm->instance);
+            $run->markledgers = submissions::pulled_records('block_coursesync_mark', (int) $cm->instance);
+
             foreach ($item->marks as $mark) {
                 $student = $students[$mark->username] ?? null;
 
@@ -416,7 +420,7 @@ class marks_pull {
         if ($each) {
             $unpaired = self::pairing_problem($each, $number);
         } else {
-            $unpaired = self::mixing_problem($assignid, (int) $student->id);
+            $unpaired = self::mixing_problem($run, (int) $student->id);
         }
 
         if ($unpaired !== null) {
@@ -449,9 +453,9 @@ class marks_pull {
             return;
         }
 
-        $ledger = $each
-            ? ($each->ledgers[$number] ?? false)
-            : $DB->get_record('block_coursesync_mark', ['assignid' => $assignid, 'userid' => $student->id]);
+        // The latest alone has one record at most: mixing_problem() saw to that.
+        $mine = $run->markledgers[(int) $student->id] ?? [];
+        $ledger = $each ? ($each->ledgers[$number] ?? false) : reset($mine);
         [$outcome, $reason] = self::classify($mark, $incoming, $ledger, $local, $context, $assignid);
         $entry->outcome = $outcome;
         $entry->reason = $reason;
@@ -567,13 +571,8 @@ class marks_pull {
             $each->locals[(int) $row->attemptnumber] = $row;
         }
 
-        foreach ($DB->get_records('block_coursesync_submission', $by) as $record) {
-            $each->subledgers[(int) $record->attemptnumber] = $record;
-        }
-
-        foreach ($DB->get_records('block_coursesync_mark', $by) as $record) {
-            $each->ledgers[(int) $record->attemptnumber] = $record;
-        }
+        $each->subledgers = $run->subledgers[$by['userid']] ?? [];
+        $each->ledgers = $run->markledgers[$by['userid']] ?? [];
 
         $each->newest = $each->locals ? max(array_keys($each->locals)) : null;
 
@@ -625,20 +624,14 @@ class marks_pull {
      * whose submissions were, that is the wrong attempt - or no attempt that
      * had it - and the mark it already pulled would be reported as removed.
      *
-     * @param int $assignid
+     * @param \stdClass $run what the whole pull shares, with this assignment's records
      * @param int $userid
      * @return string|null language string identifier, or null if the latest can be pulled
      */
-    protected static function mixing_problem(int $assignid, int $userid): ?string {
-        global $DB;
-
-        $by = ['assignid' => $assignid, 'userid' => $userid];
-        $severalmarks = $DB->count_records('block_coursesync_mark', $by) > 1;
-        $laterwork = $DB->record_exists_select(
-            'block_coursesync_submission',
-            'assignid = :assignid AND userid = :userid AND attemptnumber > 0',
-            $by
-        );
+    protected static function mixing_problem(\stdClass $run, int $userid): ?string {
+        $severalmarks = count($run->markledgers[$userid] ?? []) > 1;
+        $work = $run->subledgers[$userid] ?? [];
+        $laterwork = $work && max(array_keys($work)) > 0;
 
         return $severalmarks || $laterwork ? 'markreasonattemptsdone' : null;
     }

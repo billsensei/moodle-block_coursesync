@@ -307,12 +307,14 @@ class mark_writer {
             $row->grade = $grade === null ? -1 : $grade;
             $row->grader = $USER->id;
 
-            if (!$assign->update_grade($row)) {
-                throw new \moodle_exception('errormarkrefused', 'block_coursesync');
-            }
-
+            // Released first: update_grade() sends the gradebook nothing while
+            // the marking workflow still holds the mark back.
             if ($isnewest) {
                 self::release_workflow($assign, $assignid, (int) $student->id);
+            }
+
+            if (!$assign->update_grade($row)) {
+                throw new \moodle_exception('errormarkrefused', 'block_coursesync');
             }
 
             self::save_record($context, $row, $mark, $student, $run, $assignid, $remotecmid, $ledger);

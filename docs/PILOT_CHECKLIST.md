@@ -11,7 +11,7 @@ things worth checking before teachers touch it.
 
 **On both sites**
 
-- [ ] Moodle 5.1 or later, PHP 8.2 or later
+- [ ] Moodle 5.0 to 5.3, with PHP 8.2 or later (8.3 or later for 5.2 and 5.3)
 - [ ] Plugin installed and the upgrade run
 - [ ] Both sites on the **same plugin version** — the destination reports a
       mismatch it cannot work with

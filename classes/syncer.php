@@ -77,6 +77,34 @@ class syncer {
     }
 
     /**
+     * Every copy already in a course, read once for a whole list.
+     *
+     * The same answer find_existing() gives one at a time. Not for use while a
+     * run is creating copies.
+     *
+     * @param int $courseid the destination course
+     * @return array<string, int> ID number => local course module id
+     */
+    protected static function existing_copies(int $courseid): array {
+        global $DB;
+
+        $copies = [];
+        $rows = $DB->get_records_select(
+            'course_modules',
+            "course = ? AND deletioninprogress = 0 AND idnumber <> ''",
+            [$courseid],
+            'id ASC',
+            'id, idnumber'
+        );
+
+        foreach ($rows as $row) {
+            $copies[$row->idnumber] ??= (int) $row->id;
+        }
+
+        return $copies;
+    }
+
+    /**
      * Was an activity modified after the run that pulled it started?
      *
      * Both times are compared as they are for the last synced marker: the
@@ -142,9 +170,10 @@ class syncer {
         $candidates = new sync_candidates();
         $candidates->since = $since;
         $pulled = history::pulled_map($blockinstanceid);
+        $copies = self::existing_copies($courseid);
 
         foreach ($found->activities as $activity) {
-            $existing = self::find_existing($courseid, $activity->cmid);
+            $existing = $copies[self::build_idnumber($activity->cmid)] ?? 0;
 
             if ($existing > 0) {
                 // Whether this plugin put it there decides which it is. One is
@@ -301,11 +330,12 @@ class syncer {
 
         $unrecognised = [];
         $byid = [];
+        $copies = self::existing_copies($courseid);
 
         foreach ($activities as $activity) {
             $byid[(int) $activity->cmid] = $activity;
 
-            if (handler_registry::supports($activity->modname) && self::find_existing($courseid, $activity->cmid) === 0) {
+            if (handler_registry::supports($activity->modname) && !isset($copies[self::build_idnumber($activity->cmid)])) {
                 $unrecognised[] = (int) $activity->cmid;
             }
         }

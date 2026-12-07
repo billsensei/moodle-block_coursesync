@@ -287,6 +287,16 @@ A table of everything considered:
 **See changes** lists what a sync would consider, without copying
 anything. Useful for a look before committing.
 
+### Settings that need a newer Moodle
+
+An assignment's **multiple marking** settings (Moodle 5.2; optional markers 5.3)
+and a quiz's **due date** (Moodle 5.3) are copied when both sites have them. If
+this site is older and cannot hold one, the result says so beside the activity.
+Who is allocated to mark whom is not copied.
+
+A copy made before version 1.38.0 does not gain these settings by itself. It
+gets them when it is next updated or copied again.
+
 ## Flagged activities
 
 A flagged activity is one Course Sync would have copied, but something in your

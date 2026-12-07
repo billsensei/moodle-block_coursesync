@@ -97,6 +97,13 @@ class assign_handler extends activity_handler {
         $settings['activity'] = (string) ($instance->activity ?? '');
         $settings['activityformat'] = (string) ($instance->activityformat ?? FORMAT_HTML);
 
+        // Multiple marking, from Moodle 5.2 (optional markers from 5.3). An older
+        // site has none of these columns and sends what means "one marker".
+        $settings['markercount'] = (string) ($instance->markercount ?? 1);
+        $settings['optionalmarkercount'] = (string) ($instance->optionalmarkercount ?? 0);
+        $settings['multimarkmethod'] = (string) ($instance->multimarkmethod ?? '');
+        $settings['multimarkrounding'] = (string) ($instance->multimarkrounding ?? '');
+
         return $settings;
     }
 
@@ -163,6 +170,8 @@ class assign_handler extends activity_handler {
             $payload->setting('gradescalename')
         );
 
+        self::add_marker_settings($data, $payload);
+
         // A grouping is a local thing and its id means nothing here, so team
         // submission comes across without one rather than pointed at whatever
         // grouping happens to hold that id.
@@ -228,7 +237,68 @@ class assign_handler extends activity_handler {
      * @return string[] message keys to show against this activity
      */
     public function notes(activity_payload $payload): array {
-        return ['syncassignnosubmissions'];
+        global $DB;
+
+        $notes = ['syncassignnosubmissions'];
+        [$required, $optional] = self::marker_counts($payload);
+        $columns = $DB->get_columns('assign');
+
+        if (
+            ($required + $optional > 1 && !isset($columns['markercount']))
+            || ($optional > 0 && !isset($columns['optionalmarkercount']))
+        ) {
+            $notes[] = 'syncassignmarkersdropped';
+        }
+
+        return $notes;
+    }
+
+    /**
+     * How many required and optional markers the source asks for.
+     *
+     * Moodle only offers more than one with marking workflow and allocation both
+     * on, so without them the answer is one marker whatever was sent.
+     *
+     * @param activity_payload $payload what the source site sent
+     * @return int[] [required, optional]
+     */
+    protected static function marker_counts(activity_payload $payload): array {
+        if (!$payload->setting_int('markingworkflow', 0) || !$payload->setting_int('markingallocation', 0)) {
+            return [1, 0];
+        }
+
+        // Ten is the most Moodle's own site setting offers.
+        return [
+            min(10, max(1, $payload->setting_int('markercount', 1))),
+            min(10, max(0, $payload->setting_int('optionalmarkercount', 0))),
+        ];
+    }
+
+    /**
+     * Put the multiple marking settings where mod_assign will read them.
+     *
+     * Older sites have no such columns and ignore the lot. mod_assign stores
+     * the marker count only when the method is handed to it as well, so all of
+     * them are set together or none are.
+     *
+     * @param \stdClass $data the data for assign_add_instance()
+     * @param activity_payload $payload what the source site sent
+     * @return void
+     */
+    protected static function add_marker_settings(\stdClass $data, activity_payload $payload): void {
+        [$required, $optional] = self::marker_counts($payload);
+
+        if ($required + $optional <= 1) {
+            return;
+        }
+
+        $method = $payload->setting('multimarkmethod');
+        $data->markercount = $required;
+        $data->optionalmarkercount = $optional;
+        $data->multimarkmethod = in_array($method, ['manual', 'maximum', 'average', 'first'], true) ? $method : 'manual';
+        $data->multimarkrounding = $data->multimarkmethod === 'average'
+            ? min(3, max(0, $payload->setting_int('multimarkrounding', 0)))
+            : null;
     }
 
     /**

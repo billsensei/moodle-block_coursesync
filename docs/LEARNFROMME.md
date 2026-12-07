@@ -5938,3 +5938,26 @@ resolve) and pinned only the first address. `localhost` is two addresses, and th
 mDNS names that `dns_get_record()` does not; it needs ext-sockets, which is optional and absent from moodlehq's image.
 
 **Lesson.** The release was tagged before CI had run. A change to how requests connect should see CI first.
+
+## Phase 123 - Newer Moodle settings, fewer queries, a gradebook fault found on the way (v1.38.0-beta, build 2026120704), 2026-12-07
+
+**Ask.** Three suggestions, in this order: copy the settings 5.2 and 5.3 added, the rest of the speed work, tidy the docs.
+
+**Settings.** Assignment multiple marking and quiz due date. Gate on the column, not a constant: 5.2 has the marking
+constants but no `optionalmarkercount`. `assign::add_instance()` keeps `markercount` only if `multimarkmethod` is set on
+the data too (removing that one line failed two tests). A due date outside the open times is refused by the quiz settings
+form but not by `quiz_add_instance()`, so the handler leaves such a date unset itself.
+
+**The fault.** Running the marks tests against a two-marker destination failed five of them with an empty gradebook. The
+same five failed with marking workflow alone: `mark_writer` called `update_grade()` before releasing the workflow state,
+so the gradebook was sent nothing. Present since v1.22.0. `test_marking_workflow` checked the flag and `assign_grades`
+but never the gradebook. **Lesson: assert what the person sees, not the rows written on the way.**
+
+**Queries.** Copies are read once per preview, this plugin's own pull records once per assignment, and the block reads its
+connection row once. For 20 students and one assignment: submissions preview 214 to 175 queries, marks preview 533 to
+475. Left per student on purpose: the student's own submission and grade, which can change during a long pull. Left per
+activity: `has_people_data()`, which asks each module's privacy provider.
+
+**Traps.** A filtered run of `handlers_test` fails on `RESOURCELIB_DISPLAY_NEW`, which some other test normally loads;
+the full suite passes. A mutation run whose output was empty was not evidence: rerun per test class. ugrep reads `$` in a
+`grep` pattern as an anchor; use `-F`.

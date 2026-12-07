@@ -481,6 +481,10 @@ final class marks_pull_test extends advanced_testcase {
             $DB->get_field('assign_user_flags', 'workflowstate', ['assignment' => $copy->id, 'userid' => $this->sam->id])
         );
         $this->assertEquals(70, $DB->get_field('assign_grades', 'grade', ['assignment' => $copy->id, 'userid' => $this->sam->id]));
+
+        // Released means the student can see it, so the gradebook must have it.
+        $book = grade_get_grades($this->course->id, 'mod', 'assign', $copy->id, [$this->sam->id]);
+        $this->assertEquals(70, $book->items[0]->grades[$this->sam->id]->grade);
     }
 
     /**
