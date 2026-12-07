@@ -5922,3 +5922,19 @@ as errornotmoodle), and `sed -i` on a bind-mounted file left the container readi
 
 **Checked.** Each of five protections removed in turn failed a test. PHPUnit 806 on 5.0-5.3 and flag-free on 5.1; Behat
 69 / 1778 on 5.0-5.3; gates with the newest toolkit; live pull web-e (5.2) to web-a (5.1) over http.
+
+## Phase 122 - v1.37.0 turned CI red: http pinned to one address (v1.37.1-beta, build 2026120703), 2026-12-07
+
+**Symptom.** Behat failed on GitHub: `cURL error 7: Failed to connect to localhost port 8000`. PHPUnit passed.
+
+**Cause.** Phase 121 started pinning plain http requests (before, with private addresses allowed, curl was left to
+resolve) and pinned only the first address. `localhost` is two addresses, and the runner's server listens on the other.
+
+**Why local testing missed it.** The Docker Behat sites are reached by names with one IPv4 address, and this VM has no
+`::1` at all. Reproduced in a container with `--sysctl net.ipv6.conf.lo.disable_ipv6=0`. A first attempt on the VM
+"failed" only because the test server could not start - read the server's log before reading the client's error.
+
+**Fix.** Pin every checked address (`host:port:a,b`). Also add the system resolver's answers, which see hosts-file and
+mDNS names that `dns_get_record()` does not; it needs ext-sockets, which is optional and absent from moodlehq's image.
+
+**Lesson.** The release was tagged before CI had run. A change to how requests connect should see CI first.

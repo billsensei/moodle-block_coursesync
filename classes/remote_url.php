@@ -190,7 +190,7 @@ class remote_url {
         if ($scheme === 'http') {
             $host = strtolower(trim($parts['host'], '[]'));
 
-            if (!self::http_enabled() || !self::all_local(self::resolve($host))) {
+            if (!self::http_enabled() || !self::all_local(static::local_candidates($host))) {
                 return 'errorurlnothttps';
             }
         }
@@ -296,7 +296,7 @@ class remote_url {
         }
 
         // Looked up once: what is checked here is what gets pinned below.
-        $addresses = self::resolve($host);
+        $addresses = $plain ? static::local_candidates($host) : self::resolve($host);
 
         if ($plain) {
             if ($addresses !== [] && !self::all_local($addresses)) {
@@ -329,13 +329,14 @@ class remote_url {
         }
 
         $port = (int) ($parts['port'] ?? ($plain ? 80 : 443));
-        $address = $addresses[0];
+        // Over http every address is pinned, all of them checked above: a local
+        // server often listens on only one of a name's addresses.
+        $pinned = array_map(
+            fn(string $address): string => str_contains($address, ':') ? '[' . $address . ']' : $address,
+            $plain ? $addresses : [$addresses[0]]
+        );
 
-        if (str_contains($address, ':')) {
-            $address = '[' . $address . ']';
-        }
-
-        return ['error' => null, 'resolve' => $host . ':' . $port . ':' . $address];
+        return ['error' => null, 'resolve' => $host . ':' . $port . ':' . implode(',', $pinned)];
     }
 
     /**
@@ -380,6 +381,50 @@ class remote_url {
         if ($addresses === []) {
             // Fall back to the resolver Moodle itself uses.
             $address = \core\ip_utils::get_ip_address($host);
+
+            if ($address !== null) {
+                $addresses[] = $address;
+            }
+        }
+
+        return $addresses;
+    }
+
+    /**
+     * Every address a plain http request to this host might be sent to.
+     *
+     * A local name may be known only to this machine (its hosts file, mDNS),
+     * which a DNS query does not see, so the system's own answer is added.
+     *
+     * @param string $host
+     * @return string[]
+     */
+    protected static function local_candidates(string $host): array {
+        $addresses = self::resolve($host);
+
+        if (!\core\ip_utils::is_ip_address($host)) {
+            $addresses = array_merge($addresses, static::system_addresses($host));
+        }
+
+        return array_values(array_unique($addresses));
+    }
+
+    /**
+     * The addresses the operating system gives for a name, as curl would get them.
+     *
+     * @param string $host
+     * @return string[] empty where PHP's sockets extension is not installed
+     */
+    protected static function system_addresses(string $host): array {
+        if (!function_exists('socket_addrinfo_lookup')) {
+            return [];
+        }
+
+        $addresses = [];
+
+        foreach (@socket_addrinfo_lookup($host) ?: [] as $info) {
+            $socket = socket_addrinfo_explain($info)['ai_addr'];
+            $address = $socket['sin_addr'] ?? ($socket['sin6_addr'] ?? null);
 
             if ($address !== null) {
                 $addresses[] = $address;

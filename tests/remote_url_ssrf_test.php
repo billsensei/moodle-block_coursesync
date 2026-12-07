@@ -368,4 +368,41 @@ final class remote_url_ssrf_test extends advanced_testcase {
         $this->assertSame('errorurlbadscheme', remote_url::validate('ftp://192.168.56.10'));
         $this->assertSame('errorurlnothttps', remote_url::check_before_request('ftp://192.168.56.10/'));
     }
+
+    /**
+     * A local name with more than one address is pinned to all of them, and one
+     * public address among them refuses the lot.
+     */
+    public function test_http_pins_every_address_of_a_name(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $http = remote_url::ALLOW_HTTP_FLAG;
+        $private = remote_url::ALLOW_PRIVATE_FLAG;
+        $CFG->$http = true;
+        $CFG->$private = true;
+
+        // A name DNS does not know, which the system resolver does.
+        $local = new class extends remote_url {
+            /** @var string[] what the system resolver answers */
+            public static array $answer = ['192.168.1.5', 'fd00::5'];
+
+            #[\Override]
+            protected static function system_addresses(string $host): array {
+                return self::$answer;
+            }
+        };
+        $url = 'http://box.invalid:8000/webservice/rest/server.php';
+
+        $this->assertNull($local::validate('http://box.invalid:8000'));
+        $this->assertSame(
+            ['error' => null, 'resolve' => 'box.invalid:8000:192.168.1.5,[fd00::5]'],
+            $local::check_and_pin($url)
+        );
+
+        $local::$answer = ['192.168.1.5', '203.0.113.10'];
+        $this->assertSame('errorurlnothttps', $local::validate('http://box.invalid:8000'));
+        $this->assertSame('errorurlnothttps', $local::check_before_request($url));
+    }
 }
