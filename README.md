@@ -1,7 +1,7 @@
 # Course Sync block (block_coursesync)
 
 Pull activities from a course on a different Moodle site into a course on this
-site — and, optionally, the students' grades for them.
+site — and, optionally, the students' grades for them. **Funded by the Moodle Association of Japan**
 
 **Status: beta, ready for a pilot.** Every standard Moodle activity type (23)
 syncs end to end, including quiz questions of every core type and embedded
