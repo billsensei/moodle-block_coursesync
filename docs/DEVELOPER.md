@@ -908,6 +908,17 @@ real step), the two `*_result_test`s, and the Behat feature
   tables have unique indexes, so check first. `create_role()` fills in none of the allow tables.
 - Tests: `tests/local/teacher_roles_test.php`, Behat `teacher_roles.feature`.
 
+## Checklist (v1.43.0)
+
+- One class for each line in `classes/check/` (extends `core\check\check`; `get_name()` reads the string `check<class name>`), listed in
+  `local/checklist::checks()`, registered with Moodle's System status report by `block_coursesync_status_checks()` in `lib.php`, and
+  shown by `checklist.php`.
+- Rules: read this site's settings and tables only (no request to another site, no DNS); NA, not ERROR, for a feature that is off; never
+  show a token, a hint or a remote site's name (counts and port numbers only).
+- `source_setup::site_steps()` and `is_source()` are shared with the setup plan. In tests, a core setting is set with
+  `set_config($name, $value)` and no plugin: `set_config($name, $value, 'core')` writes somewhere `get_config('core', ...)` does not read.
+- Tests: `tests/check/checks_test.php`, Behat `checklist.feature`.
+
 ## Security
 
 The full audit is in [SECURITY.md](SECURITY.md). The parts that constrain how you

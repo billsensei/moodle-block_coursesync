@@ -113,6 +113,11 @@ connections to that address"*.
 
 ## 4. Check it works
 
+From v1.43.0 an administrator can see most of this on one page: *Site administration > Plugins > Blocks > Course Sync*, then
+**See whether this site is set up as Course Sync needs** (the same lines are in *Reports > System status*). It checks the encryption
+key, failed connections, allowed ports, cron, the source-site switches, the teacher roles and the test-site `config.php`
+flags, and changes nothing.
+
 On the destination, add the block to a course, run the setup wizard, and use
 **Test the connection**. A working connection reports the source site's name and
 Moodle version.

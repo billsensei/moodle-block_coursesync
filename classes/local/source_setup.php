@@ -109,6 +109,42 @@ final class source_setup {
     }
 
     /**
+     * The three site-wide switches a source needs, as they are now. Reads settings only.
+     *
+     * @return bool[] webservices, rest and service, each true when it is on
+     */
+    public static function site_steps(): array {
+        global $CFG, $DB;
+
+        $service = $DB->get_record('external_services', ['shortname' => self::SERVICE]);
+
+        return [
+            'webservices' => !empty($CFG->enablewebservices),
+            'rest' => in_array('rest', explode(',', (string) get_config('core', 'webserviceprotocols')), true),
+            'service' => (bool) ($service && $service->enabled),
+        ];
+    }
+
+    /**
+     * Is this site acting as a source: is its service switched on, or has anyone been authorised to use it?
+     *
+     * A site that has never been prepared as a source is not one, and is not told that it is missing something.
+     *
+     * @return bool
+     */
+    public static function is_source(): bool {
+        global $DB;
+
+        $service = $DB->get_record('external_services', ['shortname' => self::SERVICE]);
+
+        if (!$service) {
+            return false;
+        }
+
+        return $service->enabled || $DB->record_exists('external_services_users', ['externalserviceid' => $service->id]);
+    }
+
+    /**
      * What apply() would do. Changes nothing.
      *
      * @param array $options as for validate(), which must have passed
@@ -127,12 +163,13 @@ final class source_setup {
             ];
         };
 
-        $step('webservices', !empty($CFG->enablewebservices));
-        $step('rest', in_array('rest', explode(',', (string) get_config('core', 'webserviceprotocols')), true));
-
+        $site = self::site_steps();
         $service = $DB->get_record('external_services', ['shortname' => self::SERVICE]);
+
+        $step('webservices', $site['webservices']);
+        $step('rest', $site['rest']);
         // A missing service means the plugin has not finished installing or upgrading on this site.
-        $step('service', $service && $service->enabled, !$service);
+        $step('service', $site['service'], !$service);
 
         $restrole = $DB->get_record('role', ['shortname' => self::ROLE_REST]);
         $step('rolerest', $restrole && roles::ready($restrole->id, self::REST_CAPS, [CONTEXT_SYSTEM]));

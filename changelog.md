@@ -8,6 +8,31 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
+## v1.43.0-beta (build 2026121603, 2026-12-16)
+
+### Added
+
+- **A Course Sync checklist** (*Site administration > Plugins > Blocks > Course Sync*, then **See whether this site is set up as
+  Course Sync needs**; or `/blocks/coursesync/checklist.php`). One line for each thing that has to be true on a site, with a
+  status and a sentence on what to do:
+  - **Stored tokens can be read** - the encryption key is there and readable (not applicable while no connection exists).
+  - **Connections that work** - how many failed their last test (a count only, no names).
+  - **Outgoing ports** - Moodle's allowed-ports list includes the ports the connections use.
+  - **Cron** - when background sync or scheduled sync is on, cron has started recently.
+  - **This site as a source** - when the Course Sync service is on or someone is authorised to use it: web services, REST and the
+    service are all on, with a link to *Prepare this site as a source*. A site that was never prepared is "not applicable", not red.
+  - **Teacher roles** - both v1.42.0 roles exist and managers may assign them.
+  - **Switches meant for test sites** - the `config.php` flags for plain http and private addresses.
+- **The same lines are in Moodle's own *Reports > System status* and its checks command line**, through the plugin's `status_checks`
+  callback (`lib.php`).
+- Reading only: the checklist changes nothing and sends nothing to another site. It also costs nothing on other admin pages: the
+  settings page only links to it.
+
+### Notes
+
+- No database change and no upgrade step. Tools that read Moodle's status checks (heartbeat or monitoring plugins) will now see these
+  lines too: a failed connection test is a warning there, and a missing encryption key is an error.
+
 ## v1.42.0-beta (build 2026121602, 2026-12-16)
 
 ### Added

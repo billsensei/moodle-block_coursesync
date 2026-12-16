@@ -31,6 +31,13 @@ defined('MOODLE_INTERNAL') || die();
 // The one-page way to do the source site's web service steps. An external page, so it is also in the admin tree and
 // the admin search; the heading below links to it from this page.
 $ADMIN->add('blocksettings', new admin_externalpage(
+    'block_coursesync_checklist',
+    get_string('checklisttitle', 'block_coursesync'),
+    new moodle_url('/blocks/coursesync/checklist.php'),
+    'moodle/site:config'
+));
+
+$ADMIN->add('blocksettings', new admin_externalpage(
     'block_coursesync_preparesource',
     get_string('preparetitle', 'block_coursesync'),
     new moodle_url('/blocks/coursesync/preparesource.php'),
@@ -38,6 +45,12 @@ $ADMIN->add('blocksettings', new admin_externalpage(
 ));
 
 if ($ADMIN->fulltree) {
+    $settings->add(new admin_setting_heading(
+        'block_coursesync/checklistheading',
+        get_string('checklistheading', 'block_coursesync'),
+        get_string('checklistheading_desc', 'block_coursesync', (new moodle_url('/blocks/coursesync/checklist.php'))->out())
+    ));
+
     $settings->add(new admin_setting_heading(
         'block_coursesync/teacherrolesheading',
         get_string('teacherrolesheading', 'block_coursesync'),

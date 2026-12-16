@@ -62,6 +62,28 @@ final class prepare_page_test extends advanced_testcase {
     }
 
     /**
+     * The checklist page is in the admin tree on the same terms: administrators only.
+     */
+    public function test_checklist_page_needs_site_config(): void {
+        global $CFG;
+
+        require_once($CFG->libdir . '/adminlib.php');
+
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+        $page = admin_get_root(true, false)->locate('block_coursesync_checklist');
+        $this->assertInstanceOf(\admin_externalpage::class, $page);
+        $this->assertStringContainsString('/blocks/coursesync/checklist.php', $page->url->out(false));
+        $this->assertTrue($page->check_access());
+
+        $manager = $this->getDataGenerator()->create_user();
+        role_assign($this->get_role_id('manager'), $manager->id, \context_system::instance()->id);
+        $this->setUser($manager);
+        $this->assertFalse($page->check_access());
+    }
+
+    /**
      * The id of a role by its short name.
      *
      * @param string $shortname

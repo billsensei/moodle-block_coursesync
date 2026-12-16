@@ -6154,7 +6154,7 @@ is not an administrator, holds none of the export permissions, and the three exp
 **Tests.** `tests/local/pairing_code_test.php` (round trip, whitespace, 20 bad codes), `tests/local/source_setup_test.php` (13),
 `tests/prepare_page_test.php`, Behat `prepare_source.feature` (3) and `setup_code.feature` (6).
 
-## Phase 130 - The teacher roles made for you (v1.42.0-beta, build 2026121602, uncommitted), 2026-12-16
+## Phase 130 - The teacher roles made for you (v1.42.0-beta, build 2026121602, committed 1b8186f), 2026-12-16
 
 **Ask.** Phase 3 of the quick-setup plan: the two roles from `TEACHER_SETUP.md` exist already, and an easy way to give one to a
 teacher. I had meant to make them on request, not silently at install; the advisor reversed that (the plan said install, and
@@ -6188,3 +6188,36 @@ shown only when `get_assignable_roles()` includes the role.
 **Tests.** `tests/local/teacher_roles_test.php` (9): installed with the plugin, only managers assign, the permission is held in
 that course only, running twice changes nothing, a hand-made role adopted, a taken name, the upgrade step, uninstall, the block
 link. Behat `teacher_roles.feature` (3), including a real manager assigning through Moodle's page.
+
+## Phase 131 - The settings-page checklist (v1.43.0-beta, build 2026121603), 2026-12-16
+
+**Ask.** Phase 4 of the quick-setup plan. The advisor's steer: use Moodle's own status-check system, so the lines also show in
+*Reports > System status*; never show red for something the site does not do; no network calls; nothing computed on the settings page.
+
+**Built.** Seven `core\check\check` classes in `classes/check/`, a `lib.php` with `block_coursesync_status_checks()`,
+`local/checklist` (the list), an admin page `checklist.php` linked from the settings page, `source_setup::site_steps()` and
+`is_source()` (so the source check and the setup plan share one reading of the three switches), `teacher_roles::problems()`.
+
+**Errors and traps.**
+1. `core\check\result` on 5.0 has three constructor arguments; 5.3 added an action link. Links go through `check::get_action_link()`, which
+   exists on both, and the page renders it.
+2. Plugin checks are found through `get_plugins_with_function('status_checks', 'lib.php')`, and the plugin had no `lib.php`. A mutant
+   with the function renamed fails the registration test.
+3. `set_config('name', 'value', 'core')` in a test does NOT change `get_config('core', 'name')`: with a plugin name given it writes to the
+   plugins table, while core settings live in `$CFG`. Leave the plugin out. The first two failures of the new tests were this.
+4. A helper named `status()` in a test class clashes with a final PHPUnit method.
+5. Behat's "Plugins > Blocks > Course Sync" navigation step did not land on the settings page once the plugin added more admin pages
+   (cause NOT confirmed; a guess is that "Course Sync checklist" and the other new pages also match "Course Sync"). The scenario visits
+   `/admin/settings.php?section=blocksettingcoursesync`.
+6. Checked for the same `'core'` mistake in older code and tests (`grep set_config` with `'core'`): none. `source_setup::apply()` uses
+   `set_config('enablewebservices', 1)`.
+7. Live: after `upgrade.php` all seven lines are listed by `admin/cli/checks.php --type=status --verbose` on 5.1, 5.2 and 5.3 (found
+   through `lib.php`; on 5.1+ the CLI scripts are in `admin/cli`, not `public/admin/cli`). The test sites show the test-switches line as
+   WARNING, as they should. Site F is a source as well as a destination (service on, two authorised users), so its source line is OK,
+   not N/A; the N/A case is covered by the unit test only.
+8. Not-applicable, not red: no connections means no key, ports or failure to report; a site that was never prepared is not a source.
+
+**Tests.** `tests/check/checks_test.php` (10: each check in each state, no connection names leak, registration in the status
+report, no `[[` missing strings), a page-access test, Behat `checklist.feature` (2). Mutants: no registration, `is_source` with `&&`
+for `||`, ports check always true: each fails exactly its test.
+

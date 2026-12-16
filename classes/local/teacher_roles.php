@@ -77,6 +77,39 @@ final class teacher_roles {
     }
 
     /**
+     * What is wrong with the two roles, if anything. Reads the database only.
+     *
+     * @return string[] the short names of roles that are missing or incomplete, or whose assigning managers cannot
+     */
+    public static function problems(): array {
+        global $DB;
+
+        $wanted = [
+            self::CONNECTOR => ['block/coursesync:configure'],
+            self::PULLER => ['mod/assign:editothersubmission'],
+        ];
+        $problems = [];
+
+        foreach ($wanted as $shortname => $capabilities) {
+            $role = $DB->get_record('role', ['shortname' => $shortname]);
+
+            if (!$role || !roles::ready((int) $role->id, $capabilities, self::LEVELS)) {
+                $problems[] = $shortname;
+                continue;
+            }
+
+            foreach (get_archetype_roles('manager') as $manager) {
+                if (!$DB->record_exists('role_allow_assign', ['roleid' => $manager->id, 'allowassign' => $role->id])) {
+                    $problems[] = $shortname;
+                    break;
+                }
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * The id of the connector role, if it exists.
      *
      * @return int|null
