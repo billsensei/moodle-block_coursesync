@@ -6221,3 +6221,12 @@ link. Behat `teacher_roles.feature` (3), including a real manager assigning thro
 report, no `[[` missing strings), a page-access test, Behat `checklist.feature` (2). Mutants: no registration, `is_source` with `&&`
 for `||`, ports check always true: each fails exactly its test.
 
+## Phase 132 - Shorter install docs (quick-setup phase 5, docs only, no version bump), 2026-12-16
+
+`INSTALL.md` now opens with a five-line "In short" (install, Prepare this site as a source, paste the setup code, open the checklist,
+optional roles); `REMOTE_SETUP.md` says steps 1 to 7 are the fallback and that steps 8 to 11 apply either way; `README.md`'s
+"Setting up a connection" leads with run-this-paste-that. The manual steps, headings and anchors are unchanged, so no link
+elsewhere breaks (checked: every in-page and cross-file anchor in the three files resolves). Tests for phases 1-4 were written with
+each phase. NOT done: refreshing the walkthrough PDFs in `~/cs-pro/walkthroughs` - that needs the demo sites driven by Playwright
+and is a separate job; they still describe v1.36.
+

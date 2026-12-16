@@ -57,10 +57,12 @@ The **setup code is a secret**: it holds the token. Treat it like a password.
 Deleting the token (*Server > Web services > Manage tokens*) cuts the other site
 off.
 
-The manual steps below do the same thing and stay here for sites that want to do
-it by hand, or whose screens differ.
+The manual steps below (1 to 7) do the same thing and stay here as the fallback, for sites that want to do
+it by hand, or whose screens differ. **If you used the quick way, skip to
+[step 8](#8-optional-share-students-grades)** for the optional sharing switches (the quick way never touches them), or to
+[If the test fails](#if-the-test-fails).
 
-## What you need
+## What you need (by hand)
 
 - Administrator access on the source site.
 - Course Sync installed on the source site (the same plugin, any matching version).
@@ -188,6 +190,8 @@ in the site's secret data directory. Two consequences worth knowing:
   says so rather than failing silently.
 
 ## 8. Optional: share students' grades
+
+*Steps 8 to 11 apply whichever way you did steps 1 to 7.*
 
 Only do this if teachers on the destination site should be able to bring
 students' grades across for the activities they copied. Skip it and Course Sync

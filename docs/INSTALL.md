@@ -7,6 +7,20 @@
 For administrators. Covers installing the plugin on both sites and getting them
 talking to each other.
 
+## In short (v1.41.0 and later)
+
+1. **Install the plugin on both sites** (step 1 below).
+2. **Source site:** *Site administration > Plugins > Blocks > Course Sync > Prepare this site as a source*. Choose the one
+   course, check what it will change, confirm, and copy the **setup code** (it starts `cs1.`). Treat it like a password.
+3. **Destination site:** in the course, add the Course Sync block, choose **Set up the connection**, paste the code into
+   **Setup code**, and use **Test the connection**.
+4. **Check the rest:** *Plugins > Blocks > Course Sync > See whether this site is set up as Course Sync needs*.
+5. Optional: who may do what. Teachers pull activities with no more setup. To let a teacher set up the connection or pull
+   students' submissions, a manager gives them a role the plugin already made ([TEACHER_SETUP.md](TEACHER_SETUP.md)). Sharing
+   grades, submissions and marks stays a separate, deliberate step on each site ([Grade sync](#grade-sync) and what follows).
+
+The rest of this page is the detail, and the by-hand way for sites whose screens differ or that want to do each step themselves.
+
 Course Sync copies activities from a course on one Moodle site into a course on
 another. Moodle has no built-in service for handing activity content between
 sites, so Course Sync brings its own — which is why **the plugin goes on both
@@ -56,7 +70,7 @@ gives you one **setup code** to paste into the other site's setup wizard. It sho
 what it will change first. Details: [REMOTE_SETUP.md](REMOTE_SETUP.md#the-quick-way).
 From the command line: `php blocks/coursesync/cli/prepare_source.php --course=SHORTNAME`.
 
-By hand, with the screens named, is in
+**By hand** (the fallback), with the screens named, is in
 [REMOTE_SETUP.md](REMOTE_SETUP.md). In brief:
 
 1. *Advanced features* → tick **Enable web services**.
@@ -89,6 +103,9 @@ destination is refused anywhere the account does not hold the permission, and
 the connection test only needs the account to hold it somewhere.
 
 ## 3. Set up the destination site
+
+**With a setup code** (step 3 of *In short*) there is nothing to type: the code fills in the source site's address, the token
+and the course. Otherwise enter those three by hand in the wizard.
 
 Installing the plugin, then setting up each course's connection, is the
 administrator's (or a manager's) job: the setup wizard needs

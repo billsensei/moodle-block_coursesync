@@ -93,19 +93,21 @@ php public/admin/cli/upgrade.php --non-interactive   # admin/cli/upgrade.php on 
 
 ## Setting up a connection
 
-On the destination site, add the block to a course and choose **Set up the
-connection**. The wizard has three steps: the source site's address, the manual
-steps to perform on the source site, and a connection test.
+**Run this, paste that (v1.41.0 and later):**
 
-The source-site steps are also written out in [docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md),
-for when the person doing that work is not the person using the block.
+1. On the **source** site, an administrator opens *Site administration > Plugins > Blocks > Course Sync > Prepare this site as a
+   source* (or runs `php blocks/coursesync/cli/prepare_source.php --course=SHORTNAME`), sees what it will change, confirms, and
+   gets one **setup code**. It only ever changes the site where the administrator is signed in, and never switches on the
+   sharing of grades, submissions or marks.
+2. On the **destination** site, add the block to a course, choose **Set up the connection**, and paste the code into **Setup
+   code**. It fills in the address, the token and the course in one go.
+3. *Site administration > Plugins > Blocks > Course Sync > See whether this site is set up as Course Sync needs* shows what, if
+   anything, is still missing (v1.43.0). A manager can let a teacher set up the connection or pull submissions by giving them
+   one of the roles the plugin makes ([docs/TEACHER_SETUP.md](docs/TEACHER_SETUP.md)).
 
-**The quick way (v1.41.0):** on the source site, an administrator opens *Site administration >
-Plugins > Blocks > Course Sync > Prepare this site as a source* (or runs
-`php blocks/coursesync/cli/prepare_source.php --course=SHORTNAME`), sees what it will change, confirms, and gets one
-**setup code**. Pasting that code at step 1 of the wizard on the destination fills in the address, the token and the
-course in one go. It only ever changes the site where the administrator is signed in, and never switches on the
-sharing of grades, submissions or marks.
+**By hand**, when the screens differ or you would rather do each step yourself: the wizard's three steps are the source site's
+address, the manual steps to perform on the source site, and a connection test. The source-site steps are also written out in
+[docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md), for when the person doing that work is not the person using the block.
 
 Course Sync never changes settings on the other site for you. Granting one site
 that much control over another is a much larger trust decision than a sync
