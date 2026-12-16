@@ -66,6 +66,7 @@ is configured.
 | Administrators installing it | [docs/INSTALL.md](docs/INSTALL.md) |
 | Administrators setting up the source site | [docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md) |
 | Teachers using it | [docs/TEACHER_GUIDE.md](docs/TEACHER_GUIDE.md) |
+| Administrators adding an editing teacher | [docs/TEACHER_SETUP.md](docs/TEACHER_SETUP.md) |
 | Developers extending it | [docs/DEVELOPER.md](docs/DEVELOPER.md) |
 | Reviewing the security posture | [docs/SECURITY.md](docs/SECURITY.md) |
 | Running a first pilot | [docs/PILOT_CHECKLIST.md](docs/PILOT_CHECKLIST.md) |
