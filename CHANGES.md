@@ -3,7 +3,35 @@
 What is new or changed in the current version of Course Sync (`block_coursesync`)
 only. The full running history is in [changelog.md](changelog.md).
 
-## v1.41.0-beta (build 2026121601, 2026-12-16)
+## v1.42.0-beta (build 2026121602, 2026-12-16)
+
+### Added
+
+- **The teacher roles are made for you.** Installing or upgrading the plugin now makes **Course Sync connector** (may set up
+  the connection) and **Course Sync submission puller** (may pull students' assignment submissions), the two roles
+  `docs/TEACHER_SETUP.md` used to tell an administrator to make by hand, with the same short names. **Only Manager may
+  assign them**; the Editing teacher role is unchanged; **nobody holds either until a manager gives it**, so upgrading changes
+  nothing for anyone. A role an administrator already made by hand with those short names is kept and completed, not
+  duplicated, and any "Allow role assignments" they ticked is left as it is.
+- **A link in the block.** While the connection is not set up, anyone who may assign the connector role in the course sees
+  **Let a teacher set up the connection**, which opens Moodle's own *Assign roles* page for it. Nothing of our own does the
+  assigning, so there is no new permission or session-key code.
+- **Uninstalling the plugin deletes the roles it made** (these two and the two source-site roles from *Prepare this site as a
+  source*), so the core permissions they hold - edit others' submissions, use REST - do not outlive it on whoever held them.
+  Tokens are not touched; delete them at *Manage tokens*.
+- The plugin settings page has a short **Teachers** note naming the roles; `docs/TEACHER_SETUP.md` now starts with the quick way.
+
+### Notes
+
+- A manager can now give a teacher `mod/assign:editothersubmission` (through the submission puller role), which no stock role
+  allows. It lets the holder write a submission for any student in that course or category.
+- Uninstalling deletes these roles even if an administrator made them by hand: a hand-made `coursesyncconnector` with other
+  permissions in it goes too, with its assignments.
+- Moodle's LDAP authentication settings list one "context" box for every role on the site, so two new boxes appear there for these
+  roles. They do nothing unless LDAP course creation is in use.
+- No database change.
+
+## Also in this version (from the unreleased v1.41.0-beta, build 2026121601)
 
 ### Added
 

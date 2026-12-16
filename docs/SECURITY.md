@@ -584,6 +584,29 @@ administrator account.
   from a password field and never echoed back, a rejected code included. Its check characters are for a pasted code cut
   short, not protection: the code is a secret, as the token is.
 
+## The teacher roles (v1.42.0)
+
+`classes/local/teacher_roles.php` makes two roles when the plugin is installed or upgraded: **Course Sync connector**
+(`block/coursesync:configure`) and **Course Sync submission puller** (`mod/assign:editothersubmission`). The decisions:
+
+- **Nobody holds them.** Creating a role gives nothing to anyone; the permission arrives only when a manager assigns the role.
+- **Only Manager may assign them.** `role_allow_assign` gets a row for each role with `manager` archetype roles as the
+  assigner, never Editing teacher, so a teacher cannot hand the connection permission on. The Editing teacher role is not
+  changed (a test checks it has neither permission nor the right to assign them).
+- **Moodle does the assigning.** The block's link goes to core's `/admin/roles/assign.php`, offered only when
+  `get_assignable_roles()` includes the role for the viewer. There is no assignment code of our own, so no new sesskey or IDOR
+  surface.
+- **A new way to hold `mod/assign:editothersubmission`.** No stock role allows it; this role does, in whatever course or category
+  it is given. It lets its holder write a submission for any student there, and is what submission pulling needs (with
+  `mod/assign:grade`). Give it only to those who should pull.
+- **Adopting, not overwriting.** A role an administrator made by hand with the same short name is completed (the one
+  permission and the context levels are added) and keeps its name and everything else. The allow rows are inserted only if
+  missing: core's insert does not check, and the table's unique index would otherwise stop an upgrade on a site that had
+  followed the old guide.
+- **Uninstall deletes them**, and the two source-site roles (`coursesyncrest`, `coursesyncreader`), through `db/uninstall.php`,
+  so the core permissions (`webservice/rest:use`, `mod/assign:editothersubmission`) do not outlive the plugin on whoever held
+  them. Tokens are not touched: they stop working with the plugin and are deleted at *Manage tokens*.
+
 ## Remote content is untrusted
 
 Everything from the other site is treated as hostile input, whoever owns that

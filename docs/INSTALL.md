@@ -192,7 +192,7 @@ switch, in the same settings page:
 | Site | Setting | Plus |
 | --- | --- | --- |
 | Source | **Let other sites read assignment submissions from this site** | Give the sync account `block/coursesync:exportsubmissions` where it has its other permissions - see [REMOTE_SETUP.md step 9](REMOTE_SETUP.md#9-optional-share-students-assignment-submissions). No role has it by default. |
-| Destination | **Let teachers pull assignment submissions into this site** | Teachers need `block/coursesync:pullsubmissions` (editing teachers and managers by default), `mod/assign:grade` **and `mod/assign:editothersubmission`** in the course. **No role has the last one by default**: grant it to the role that should pull, or only an administrator will see the button. |
+| Destination | **Let teachers pull assignment submissions into this site** | Teachers need `block/coursesync:pullsubmissions` (editing teachers and managers by default), `mod/assign:grade` **and `mod/assign:editothersubmission`** in the course. **No role has the last one by default**: since v1.42.0 the plugin makes a **Course Sync submission puller** role for it, which a manager gives to the teachers who should pull (see [TEACHER_SETUP.md](TEACHER_SETUP.md)); otherwise only an administrator will see the button. |
 
 What it brings: the latest handed-in attempt of each student, as online text
 and uploaded files. Never drafts or team assignments, and never over work that

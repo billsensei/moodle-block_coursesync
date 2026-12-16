@@ -6153,3 +6153,38 @@ is not an administrator, holds none of the export permissions, and the three exp
 
 **Tests.** `tests/local/pairing_code_test.php` (round trip, whitespace, 20 bad codes), `tests/local/source_setup_test.php` (13),
 `tests/prepare_page_test.php`, Behat `prepare_source.feature` (3) and `setup_code.feature` (6).
+
+## Phase 130 - The teacher roles made for you (v1.42.0-beta, build 2026121602, uncommitted), 2026-12-16
+
+**Ask.** Phase 3 of the quick-setup plan: the two roles from `TEACHER_SETUP.md` exist already, and an easy way to give one to a
+teacher. I had meant to make them on request, not silently at install; the advisor reversed that (the plan said install, and
+roles nobody holds are inert) and also said to hand out with core's own assign page instead of a page of ours. Both taken.
+
+**Design.** `local/roles` (`ensure`, `ready`, `allow_managers`, shared with `source_setup`), `local/teacher_roles` (`install`,
+`uninstall`), `db/install.php`, upgrade step 2026121602, `db/uninstall.php`, a link in the block to `/admin/roles/assign.php`
+shown only when `get_assignable_roles()` includes the role.
+
+**Errors and traps.**
+1. Moodle registers a plugin's capabilities after `db/install.php`, and `assign_capability()` refuses one that is not
+   registered ("Capability ... was not found"). `install.php` calls `update_capabilities()` first. **Proved with a mutant**: with
+   that line removed a fresh install stops. **The same trap is in the upgrade step** (upgrade.php also runs before the
+   capabilities are registered), which matters to a site upgrading from before `configure` existed; found by review, so the
+   call moved into `teacher_roles::install()` and a test deletes the capability and runs the step. (PHPUnit init was dropped and rebuilt on one site to see it; the rebuilt site was
+   restored.)
+2. `core_role_set_assign_allowed()` / `core_role_set_view_allowed()` insert without looking, and `role_allow_assign` has a unique
+   index on (roleid, allowassign), so a site that had followed the old guide and ticked "Allow role assignments" would have
+   failed `upgrade.php`. Both inserts check first. Checked live: on site A a hand-made `coursesyncconnector` with that tick was
+   adopted by the real upgrade - one role, its name kept, its levels merged, one allow row.
+3. `create_role()` fills in none of the allow tables (the Define roles page does, from its tick boxes), so a role made in code is
+   assignable by nobody, not even a manager; and Manager needs an allow-view row to see the role among a person's roles.
+4. An uninstall that leaves the roles leaves `mod/assign:editothersubmission` and `webservice/rest:use` with whoever held them:
+   `db/uninstall.php` deletes all four roles Course Sync makes.
+5. Role names are stored text, so they are plain English constants, not language strings: the string manager may not be able to
+   read the plugin's strings while it is being installed.
+6. Side effect seen: `auth_ldap` makes a "context" setting for every role, so the upgrade reported `New setting:
+   auth_ldap/coursesyncrestcontext` and the like. Harmless; noted in CHANGES.
+7. The new Behat scenarios passed first time, so a mutant (the block link removed) was run and failed the one that needed it.
+
+**Tests.** `tests/local/teacher_roles_test.php` (9): installed with the plugin, only managers assign, the permission is held in
+that course only, running twice changes nothing, a hand-made role adopted, a taken name, the upgrade step, uninstall, the block
+link. Behat `teacher_roles.feature` (3), including a real manager assigning through Moodle's page.

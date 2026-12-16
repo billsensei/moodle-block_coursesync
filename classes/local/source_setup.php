@@ -135,11 +135,11 @@ final class source_setup {
         $step('service', $service && $service->enabled, !$service);
 
         $restrole = $DB->get_record('role', ['shortname' => self::ROLE_REST]);
-        $step('rolerest', $restrole && self::role_ready($restrole->id, self::REST_CAPS, [CONTEXT_SYSTEM]));
+        $step('rolerest', $restrole && roles::ready($restrole->id, self::REST_CAPS, [CONTEXT_SYSTEM]));
 
         $readerrole = $DB->get_record('role', ['shortname' => self::ROLE_READER]);
         $step('rolereader', $readerrole
-            && self::role_ready($readerrole->id, self::READER_CAPS, [CONTEXT_COURSECAT, CONTEXT_COURSE]));
+            && roles::ready($readerrole->id, self::READER_CAPS, [CONTEXT_COURSECAT, CONTEXT_COURSE]));
 
         $user = $DB->get_record('user', [
             'username' => self::username($options),
@@ -213,14 +213,14 @@ final class source_setup {
                 $service = $DB->get_record('external_services', ['id' => $service->id], '*', MUST_EXIST);
             }
 
-            $restroleid = self::ensure_role(
+            $restroleid = roles::ensure(
                 self::ROLE_REST,
                 get_string('prepare_rolename_rest', 'block_coursesync'),
                 get_string('prepare_roledesc_rest', 'block_coursesync'),
                 self::REST_CAPS,
                 [CONTEXT_SYSTEM]
             );
-            $readerroleid = self::ensure_role(
+            $readerroleid = roles::ensure(
                 self::ROLE_READER,
                 get_string('prepare_rolename_reader', 'block_coursesync'),
                 get_string('prepare_roledesc_reader', 'block_coursesync'),
@@ -450,82 +450,6 @@ final class source_setup {
         }
 
         return $level === CONTEXT_SYSTEM ? get_string('prepare_wholesite', 'block_coursesync') : '?';
-    }
-
-    /**
-     * Whether a role already holds what it should, in the places it should be assignable.
-     *
-     * @param int $roleid
-     * @param string[] $capabilities
-     * @param int[] $levels context levels
-     * @return bool
-     */
-    private static function role_ready(int $roleid, array $capabilities, array $levels): bool {
-        global $DB;
-
-        $systemid = \context_system::instance()->id;
-
-        foreach ($capabilities as $capability) {
-            if (
-                !$DB->record_exists('role_capabilities', [
-                    'roleid' => $roleid, 'capability' => $capability, 'contextid' => $systemid, 'permission' => CAP_ALLOW,
-                ])
-            ) {
-                return false;
-            }
-        }
-
-        return !array_diff($levels, get_role_contextlevels($roleid));
-    }
-
-    /**
-     * Make a role, or bring an existing one (by short name) up to what is needed.
-     *
-     * Only ever adds: an existing role keeps its other permissions and context levels.
-     *
-     * @param string $shortname
-     * @param string $name
-     * @param string $description
-     * @param string[] $capabilities allowed in the role's definition
-     * @param int[] $levels context levels it must be assignable at
-     * @return int the role id
-     */
-    private static function ensure_role(
-        string $shortname,
-        string $name,
-        string $description,
-        array $capabilities,
-        array $levels
-    ): int {
-        global $DB;
-
-        $role = $DB->get_record('role', ['shortname' => $shortname]);
-
-        if ($role) {
-            $roleid = (int) $role->id;
-        } else {
-            // Role names are unique too; do not fail because someone already has a role with this one.
-            if ($DB->record_exists('role', ['name' => $name])) {
-                $name .= ' (Course Sync)';
-            }
-
-            $roleid = create_role($name, $shortname, $description);
-        }
-
-        $systemid = \context_system::instance()->id;
-
-        foreach ($capabilities as $capability) {
-            assign_capability($capability, CAP_ALLOW, $roleid, $systemid, true);
-        }
-
-        $have = array_map('intval', get_role_contextlevels($roleid));
-        $want = array_values(array_unique(array_merge($have, $levels)));
-
-        if (array_diff($want, $have)) {
-            set_role_contextlevels($roleid, $want);
-        }
-
-        return $roleid;
     }
 
     /**

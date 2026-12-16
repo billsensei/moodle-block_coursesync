@@ -22,7 +22,9 @@ handed in to copied assignments — see
 *Set up the Course Sync connection* permission, which only managers hold by
 default: the connection decides what this site may read on the other one, not
 just what lands in your course. If you are not a manager, add the block and ask
-one to set it up - the block says so. Once it is connected, you can preview,
+one to set it up - the block says so. (A manager can also give you the
+**Course Sync connector** role in your course, so that you can; see
+[TEACHER_SETUP.md](TEACHER_SETUP.md).) Once it is connected, you can preview,
 sync and read the history yourself.
 
 Whoever sets it up needs three things from whoever administers the **other** site:

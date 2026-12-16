@@ -39,6 +39,12 @@ $ADMIN->add('blocksettings', new admin_externalpage(
 
 if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_heading(
+        'block_coursesync/teacherrolesheading',
+        get_string('teacherrolesheading', 'block_coursesync'),
+        get_string('teacherrolesheading_desc', 'block_coursesync')
+    ));
+
+    $settings->add(new admin_setting_heading(
         'block_coursesync/prepareheading',
         get_string('prepareheading', 'block_coursesync'),
         get_string('prepareheading_desc', 'block_coursesync', (new moodle_url('/blocks/coursesync/preparesource.php'))->out())

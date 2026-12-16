@@ -30,6 +30,28 @@ grades and marks. They **cannot**:
 Everything below is how to give a teacher the first two, if you want to. The
 third needs no teacher setup: see [Copying a whole course](#copying-a-whole-course).
 
+## The quick way (v1.42.0 and later)
+
+The plugin now makes the two roles itself, when it is installed or upgraded:
+**Course Sync connector** (may set up the connection) and **Course Sync submission
+puller** (may pull students' assignment submissions). Only **Manager** may hand them
+out, and nothing about the Editing teacher role changes. Nobody holds either until a
+manager gives it, so upgrading changes nothing for anyone.
+
+1. Open the course. While the connection is not set up, the Course Sync block shows
+   managers a link, **Let a teacher set up the connection**.
+2. Choose it. Moodle's own *Assign roles* page opens for **Course Sync connector** in
+   that course. Pick the teacher on the right and choose **Add**.
+3. For submissions, open the course > **Participants**, click the pencil under
+   **Roles** in the teacher's row, and add **Course Sync submission puller**.
+4. For every course in a category at once, use the category's *Assign roles* page.
+
+That is all: the teacher keeps the Editing teacher role and gains the one permission.
+The sections after [the list of what a teacher is missing](#what-an-editing-teacher-is-missing)
+explain why, and how to make the roles by hand on a version before v1.42.0, or if an
+administrator deleted them. A role made by hand with these short names
+(`coursesyncconnector`, `coursesyncsubmissions`) is kept and completed on upgrade.
+
 ## What an editing teacher gets by default
 
 Nothing to do for these. They come with the stock **Editing teacher** role.
@@ -73,6 +95,11 @@ role gets the permissions of both. A small extra role means:
 
 Editing the Editing teacher role instead would hand `configure` to every
 teacher in every course. Do that only if that is really what you want.
+
+## Making the roles by hand (before v1.42.0)
+
+From v1.42.0 the roles exist already (see [the quick way](#the-quick-way-v1420-and-later)).
+Use the two sections below on an older version, or if the roles were deleted.
 
 ## Role 1: Course Sync connector
 
@@ -219,7 +246,7 @@ course they start from, can do it. Otherwise ask a manager.
 | The Course Sync block is not in the **Add a block** list | They lack *Add a new Course Sync block*, or are not in edit mode, or the plugin is not installed on this site | Check the permissions above; confirm in *Plugins > Blocks > Manage blocks* |
 | *Not yet configured*, but **no Set up button**; "A manager has to set up the connection" | No `block/coursesync:configure` | Give them [Role 1](#role-1-course-sync-connector), or a manager sets it up |
 | They can see the setup page but are refused when saving | The role was assigned in the wrong place (another course) | Assign it in this course or its category |
-| Role 1 is not in the list on *Participants > Roles* | **Course** was not ticked under context types, or *Allow role assignments* was not set | Edit the role; see [Let someone assign it](#let-someone-assign-it) |
+| The role is not in the list on *Participants > Roles* | Before v1.42.0: **Course** was not ticked under context types, or *Allow role assignments* was not set. From v1.42.0 the roles are made for you, so the person assigning is not a Manager, or the role was deleted | Assign as a Manager or administrator; for a deleted role upgrade or reinstall the plugin, or see [Let someone assign it](#let-someone-assign-it) |
 | *You are not allowed to add this kind of activity to this course, or it is turned off on this site, so it was not copied* | The teacher lacks that activity type's *Add a new...* permission, or the type is disabled | Enable the type, or give the permission; other activities still copy |
 | No **Pull grades / submissions / marks** link | The site switch is off, or the teacher lacks the matching permission | Settings under *Plugins > Blocks > Course Sync*; [Role 2](#role-2-course-sync-submission-puller) for submissions |
 | Pull submissions button missing but grades work | `mod/assign:editothersubmission` | [Role 2](#role-2-course-sync-submission-puller) |
@@ -229,8 +256,8 @@ course they start from, can do it. Otherwise ask a manager.
 
 - [ ] Teacher enrolled as Editing teacher
 - [ ] Block plugin installed and up to date on this site
-- [ ] Role 1 made, *Allow role assignments* ticked, assigned (if teachers set up the connection)
-- [ ] Role 2 made and assigned (if teachers pull submissions)
+- [ ] Course Sync connector given (v1.42.0+: it exists already; before that, made by hand with *Allow role assignments* ticked), if teachers set up the connection
+- [ ] Course Sync submission puller given, if teachers pull submissions
 - [ ] Pull switches ticked in the plugin settings (as wanted)
 - [ ] *Check permissions* shows Yes for what you expect
 - [ ] The other site's administrator has given you address, token and course

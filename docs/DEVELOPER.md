@@ -894,6 +894,20 @@ real step), the two `*_result_test`s, and the Behat feature
 - Tests: `tests/local/source_setup_test.php`, `tests/local/pairing_code_test.php`, `tests/prepare_page_test.php`,
   Behat `prepare_source.feature` and `setup_code.feature`.
 
+## Roles (v1.42.0)
+
+- `classes/local/roles.php` is the one place roles are made: `ensure()` finds a role by short name (so a hand-made one is
+  adopted) and only adds a permission or a context level; `ready()` says whether it already has them; `allow_managers()`
+  inserts the "Manager may assign / view" rows only if they are missing. `source_setup` and `teacher_roles` both use it.
+- `classes/local/teacher_roles.php`: `install()` (idempotent) makes the connector and submission puller roles; `uninstall()`
+  deletes all four roles Course Sync makes. Called from `db/install.php`, an `upgrade.php` step (2026121602) and
+  `db/uninstall.php`.
+- **Traps.** Moodle registers a plugin's capabilities *after* `db/install.php` runs, and `assign_capability()` refuses one that
+  is not registered, so `db/install.php` calls `update_capabilities('block_coursesync')` first (removing it makes a fresh
+  install fail: checked). `core_role_set_assign_allowed()` and `core_role_set_view_allowed()` insert without checking and the
+  tables have unique indexes, so check first. `create_role()` fills in none of the allow tables.
+- Tests: `tests/local/teacher_roles_test.php`, Behat `teacher_roles.feature`.
+
 ## Security
 
 The full audit is in [SECURITY.md](SECURITY.md). The parts that constrain how you

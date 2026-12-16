@@ -415,5 +415,13 @@ function xmldb_block_coursesync_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121203, 'coursesync');
     }
 
+    if ($oldversion < 2026121602) {
+        // The roles that let a manager give a teacher the permissions Moodle gives no teacher (v1.42.0). They were made by
+        // hand before; one made by hand with the same short name is completed, not duplicated.
+        \block_coursesync\local\teacher_roles::install();
+
+        upgrade_block_savepoint(true, 2026121602, 'coursesync');
+    }
+
     return true;
 }

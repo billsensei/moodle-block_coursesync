@@ -203,6 +203,10 @@ class block_coursesync extends block_base {
                 );
             }
 
+            if ($coursecontext !== null) {
+                $this->content->text .= $this->connector_link($coursecontext);
+            }
+
             return $this->content;
         }
 
@@ -216,6 +220,29 @@ class block_coursesync extends block_base {
         }
 
         return $this->content;
+    }
+
+    /**
+     * A link for someone who may hand out the "Course Sync connector" role in this course, to Moodle's own page for it.
+     *
+     * Moodle's page does the checking - who may assign the role, the user picker, the session key - so there is nothing of
+     * our own to get wrong. The link is only offered when that page would let this person assign the role.
+     *
+     * @param context $coursecontext
+     * @return string HTML, empty when there is nothing to offer
+     */
+    protected function connector_link(context $coursecontext): string {
+        $roleid = \block_coursesync\local\teacher_roles::connector_id();
+
+        if ($roleid === null || !array_key_exists($roleid, get_assignable_roles($coursecontext))) {
+            return '';
+        }
+
+        $url = new moodle_url('/admin/roles/assign.php', ['contextid' => $coursecontext->id, 'roleid' => $roleid]);
+
+        return html_writer::tag('p', html_writer::link($url, get_string('givesetuprights', 'block_coursesync'), [
+            'class' => 'btn btn-secondary btn-sm',
+        ]), ['class' => 'small']);
     }
 
     /**
