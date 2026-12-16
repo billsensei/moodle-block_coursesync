@@ -1,0 +1,72 @@
+@block @block_coursesync
+Feature: Automatic sync
+  In order to keep a course up to date without remembering to sync it
+  As a teacher
+  I need the plugin to copy new activities on a timetable, and to leave anything else for me
+
+  Background:
+    Given the following "courses" exist:
+      | fullname | shortname | category |
+      | Course 1 | C1        | 0        |
+    And the following "users" exist:
+      | username | firstname | lastname | email                |
+      | teacher1 | Teacher   | One      | teacher1@example.com |
+    And the following "course enrolments" exist:
+      | user     | course | role           |
+      | teacher1 | C1     | editingteacher |
+    And the following "permission overrides" exist:
+      | capability                 | permission | role           | contextlevel | reference |
+      | block/coursesync:configure | Allow      | editingteacher | Course       | C1        |
+    And the following "blocks" exist:
+      | blockname  | contextlevel | reference | pagetypepattern | defaultregion |
+      | coursesync | Course       | C1        | course-view-*   | side-pre      |
+    And Course Sync automatic syncs are allowed
+    And this site is set up as a Course Sync source
+    And the following "courses" exist:
+      | fullname      | shortname | category | numsections |
+      | Source Course | SRC       | 0        | 3           |
+    And the following "activities" exist:
+      | activity | course | name         | intro         | section |
+      | page     | SRC    | Queued notes | Copy this one | 1       |
+    And the Course Sync block in course "C1" points at this site
+    And I am on the "C1" "block_coursesync > Setup" page logged in as "teacher1"
+    And I enter the Course Sync token
+    And I press "Save and test"
+    And I follow "Next"
+    And I set the field "Remote course ID or shortname" to "SRC"
+    And I press "Save the course"
+
+  Scenario: The site has not allowed automatic syncs
+    Given the following config values are set as admin:
+      | allowscheduledsync | 0 | block_coursesync |
+    When I am on the "C1" "block_coursesync > Sync" page
+    Then I should not see "Automatic sync"
+
+  Scenario: A teacher switches it on, cron copies what is new, and a second run copies nothing more
+    When I am on the "C1" "block_coursesync > Sync" page
+    And I follow "Automatic sync"
+    Then I should see "Off" in the "How often" "field"
+    When I set the field "How often" to "Every hour"
+    And I press "Save"
+    Then I should see "The automatic sync was saved."
+    And I should see "Teacher One"
+
+    When I run the scheduled task "\block_coursesync\task\run_schedules"
+    And I run all adhoc tasks
+    And I am on "Course 1" course homepage
+    Then I should see "Queued notes"
+
+    # Nothing is new now, and it is not due again: no further job or run is left behind.
+    When I run the scheduled task "\block_coursesync\task\run_schedules"
+    And I run all adhoc tasks
+    And I am on the "C1" "block_coursesync > History" page
+    Then I should see "Queued notes"
+
+  Scenario: Switching it off
+    When I am on the "C1" "block_coursesync > Sync" page
+    And I follow "Automatic sync"
+    And I set the field "How often" to "Every day"
+    And I press "Save"
+    And I set the field "How often" to "Off"
+    And I press "Save"
+    Then I should see "The automatic sync was switched off."

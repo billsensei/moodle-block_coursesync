@@ -28,7 +28,42 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// The one-page way to do the source site's web service steps. An external page, so it is also in the admin tree and
+// the admin search; the heading below links to it from this page.
+$ADMIN->add('blocksettings', new admin_externalpage(
+    'block_coursesync_preparesource',
+    get_string('preparetitle', 'block_coursesync'),
+    new moodle_url('/blocks/coursesync/preparesource.php'),
+    'moodle/site:config'
+));
+
 if ($ADMIN->fulltree) {
+    $settings->add(new admin_setting_heading(
+        'block_coursesync/prepareheading',
+        get_string('prepareheading', 'block_coursesync'),
+        get_string('prepareheading_desc', 'block_coursesync', (new moodle_url('/blocks/coursesync/preparesource.php'))->out())
+    ));
+
+    $settings->add(new admin_setting_heading(
+        'block_coursesync/backgroundheading',
+        get_string('settingsbackground', 'block_coursesync'),
+        get_string('settingsbackground_desc', 'block_coursesync')
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'block_coursesync/runinbackground',
+        get_string('runinbackground', 'block_coursesync'),
+        get_string('runinbackground_desc', 'block_coursesync'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'block_coursesync/allowscheduledsync',
+        get_string('allowscheduledsync', 'block_coursesync'),
+        get_string('allowscheduledsync_desc', 'block_coursesync'),
+        0
+    ));
+
     $settings->add(new admin_setting_heading(
         'block_coursesync/gradesheading',
         get_string('settingsgrades', 'block_coursesync'),

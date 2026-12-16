@@ -48,6 +48,12 @@ class sync_result {
     /** @var int How many sections the run created here to match the source's. */
     public int $sectionscreated = 0;
 
+    /**
+     * @var int[] After an automatic run: the source's activities it left for a person to decide about - changed since
+     *      they were copied, clashing with something here, or matching something here by name.
+     */
+    public array $waiting = [];
+
     /** @var bool Whether the teacher asked for the sections already here to be updated. */
     public bool $updatesectionsasked = false;
 

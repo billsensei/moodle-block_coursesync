@@ -371,6 +371,35 @@ class behat_block_coursesync extends behat_base {
     }
 
     /**
+     * Switch syncs to the background and make cron look as if it has been
+     * running, so Sync now queues the run instead of doing it in the page.
+     *
+     * @Given /^Course Sync background runs are switched on$/
+     */
+    public function course_sync_background_runs_are_switched_on() {
+        set_config('runinbackground', 1, 'block_coursesync');
+        set_config('lastcronstart', time(), 'tool_task');
+    }
+
+    /**
+     * Let teachers switch on automatic syncs.
+     *
+     * @Given /^Course Sync automatic syncs are allowed$/
+     */
+    public function course_sync_automatic_syncs_are_allowed() {
+        set_config('allowscheduledsync', 1, 'block_coursesync');
+    }
+
+    /**
+     * Make cron look as if it has stopped.
+     *
+     * @Given /^Moodle's cron has not run for a day$/
+     */
+    public function moodles_cron_has_not_run_for_a_day() {
+        set_config('lastcronstart', time() - DAYSECS, 'tool_task');
+    }
+
+    /**
      * A student hands work in to the synced copy of an assignment, as they
      * would have here.
      *
@@ -637,6 +666,52 @@ class behat_block_coursesync extends behat_base {
         }
 
         $this->execute('behat_forms::i_set_the_field_to', ['Token', self::$synctoken]);
+    }
+
+    /**
+     * Type a setup code for this site into the setup wizard's code field.
+     *
+     * The code is built the way the source site's "Prepare this site as a source" page builds it, from the token
+     * the self-source step issued, so what is pasted is a real, working code.
+     *
+     * @When /^I enter a Course Sync setup code for this site and course "(?P<course>(?:[^"]|\\")*)"$/
+     * @param string $course the course reference the code carries (empty for none)
+     */
+    public function i_enter_a_course_sync_setup_code(string $course) {
+        global $CFG;
+
+        $this->execute('behat_forms::i_set_the_field_to', [
+            'Setup code',
+            \block_coursesync\local\pairing_code::encode($CFG->wwwroot, $this->synced_token(), $course),
+        ]);
+    }
+
+    /**
+     * Type a setup code whose token this site never issued.
+     *
+     * @When /^I enter a Course Sync setup code with a token the other site does not know$/
+     */
+    public function i_enter_a_course_sync_setup_code_with_a_wrong_token() {
+        global $CFG;
+
+        $this->execute('behat_forms::i_set_the_field_to', [
+            'Setup code',
+            \block_coursesync\local\pairing_code::encode($CFG->wwwroot, str_repeat('0', 32), ''),
+        ]);
+    }
+
+    /**
+     * The token the self-source step issued.
+     *
+     * @return string
+     */
+    private function synced_token(): string {
+        if (self::$synctoken === null) {
+            throw new Exception('No Course Sync token has been created. '
+                . 'Use "Given this site is set up as a Course Sync source" first.');
+        }
+
+        return self::$synctoken;
     }
 
     /**

@@ -14,12 +14,51 @@ installed on both sites**.
 
 Everything on this page happens on the **source** site. Course Sync never
 changes settings on another site for you — granting one site that much control
-over another is a far bigger trust decision than a sync needs, so these steps
-are deliberately manual.
+over another is a far bigger trust decision than a sync needs. What it can do,
+since v1.41.0, is do steps 1 to 6 below **on the site where an administrator is
+signed in** — see [the quick way](#the-quick-way) — and that is all it does.
 
 The setup wizard in the block shows the same steps. This page exists for when
 the screens do not look quite like the wizard describes, or when the person
 doing the source-site work is not the person using the block.
+
+## The quick way
+
+*Site administration > Plugins > Blocks > Course Sync > **Prepare this site as a
+source*** (or, from the command line, `php blocks/coursesync/cli/prepare_source.php`).
+It does steps 1 to 6 below in one go and ends with a **setup code** to paste into
+the other site.
+
+1. Choose the **one course** (or one **category**) the other site may copy from,
+   and the name of the sync account (`coursesyncservice` is made if it does not
+   exist). **Use one account for each other site**: an account is reused only if
+   it holds no role or enrolment outside the place you chose, so a second course
+   for the same account, or a teacher's own account, is refused with the places it
+   already reaches named. Give each destination its own username.
+2. **Show what will change.** Nothing has been changed yet: each step is listed as
+   already done (✔) or to be done (＋).
+3. **Make these changes.** The page switches on web services and the REST
+   protocol, enables the Course Sync service, makes the two roles of step 4, makes
+   or reuses the account, gives it the REST role site-wide and the reader role in
+   the one course or category only, authorises it, and creates its token.
+4. Copy the **setup code** (it starts `cs1.`) and send it to whoever sets up the
+   other site. They paste it at step 1 of the setup wizard; it fills in the
+   address, the token and the course in one go.
+
+What it does **not** do: it does not tick any of the three "let other sites read
+..." switches or give any `export...` permission — sharing grades, submissions
+and marks stays steps 8 to 11, a separate decision. It refuses an administrator's
+account as the sync account (an administrator's token reads every course whatever
+roles it is given). It can be run again: it only adds what is missing and shows
+the same code. If something above blocks the account (a "Prohibit" set elsewhere),
+it says so instead of handing over a code that will not work.
+
+The **setup code is a secret**: it holds the token. Treat it like a password.
+Deleting the token (*Server > Web services > Manage tokens*) cuts the other site
+off.
+
+The manual steps below do the same thing and stay here for sites that want to do
+it by hand, or whose screens differ.
 
 ## What you need
 
@@ -65,6 +104,8 @@ The service contains these functions:
 | `block_coursesync_get_course` | Resolves a course id or shortname, so the destination can confirm a mapping before saving it. Returns the id, shortname, full name, visibility and activity count. |
 | `block_coursesync_get_modified_activities` | Lists activities in a course changed after a given time: course module id, type, name, ID number and modification time. Metadata only — no activity content. |
 | `block_coursesync_get_sections` | Lists the course's ordinary sections - number, name, visibility, description, the activities in each in order and the files the description uses - so the destination can put copied activities in matching sections. |
+| `block_coursesync_get_course_settings` | A course's description, format and its options, dates, language, group, completion and display settings, and the list of files the description and course image use. For copying a whole course; without it the copy gets only the name, sections and activities. |
+| `block_coursesync_get_course_file` | Part of one of those files. |
 | `block_coursesync_get_section_file` | Serves one chunk of one file used by a section's description. |
 | `block_coursesync_get_activity` | Returns everything needed to rebuild one activity, plus a list of any files it holds. |
 | `block_coursesync_get_activity_file` | Serves one chunk of one file belonging to a synced activity. |

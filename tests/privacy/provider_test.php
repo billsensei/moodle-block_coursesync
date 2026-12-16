@@ -17,6 +17,7 @@
 namespace block_coursesync\privacy;
 
 use block_coursesync\history;
+use block_coursesync\schedule;
 use block_coursesync\sync_result;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
@@ -91,6 +92,27 @@ final class provider_test extends provider_testcase {
         $result->add_created('Week 1 Notes', 'page', 11, 101);
 
         history::record($this->instanceid, $this->course->id, $userid, $time, $result);
+    }
+
+    /**
+     * Queue-less job row for a user: what a background run leaves behind.
+     *
+     * @param int $userid
+     * @return int the job id
+     */
+    protected function record_job(int $userid): int {
+        global $DB;
+
+        return (int) $DB->insert_record('block_coursesync_job', (object) [
+            'blockinstanceid' => $this->instanceid,
+            'courseid' => $this->course->id,
+            'userid' => $userid,
+            'status' => 'done',
+            'params' => json_encode(['only' => [5]]),
+            'progressdone' => 1,
+            'progresstotal' => 1,
+            'timecreated' => 1750000000,
+        ]);
     }
 
     /**
@@ -598,6 +620,79 @@ final class provider_test extends provider_testcase {
         }
 
         $this->fail('block_coursesync_grade is not declared.');
+    }
+
+    /**
+     * Someone who asked for a background run, and nothing else, is found, exported and deleted.
+     */
+    public function test_background_jobs_are_found_exported_and_deleted(): void {
+        global $DB;
+
+        $teacher = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $this->record_job($teacher->id);
+        $this->record_job($other->id);
+
+        $contextids = provider::get_contexts_for_userid($teacher->id)->get_contextids();
+        $this->assertSame([(int) $this->blockcontext->id], array_map('intval', $contextids));
+
+        $userlist = new \core_privacy\local\request\userlist($this->blockcontext, 'block_coursesync');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([$teacher->id, $other->id], $userlist->get_userids());
+
+        provider::export_user_data(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
+        $exported = writer::with_context($this->blockcontext)->get_data([get_string('privacy:path:jobs', 'block_coursesync')]);
+        $this->assertCount(1, $exported->jobs);
+        $this->assertSame('done', $exported->jobs[0]['status']);
+
+        provider::delete_data_for_user(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
+        $this->assertSame(1, $DB->count_records('block_coursesync_job'));
+        $this->assertFalse($DB->record_exists('block_coursesync_job', ['userid' => $teacher->id]));
+
+        provider::delete_data_for_users(new \core_privacy\local\request\approved_userlist(
+            $this->blockcontext,
+            'block_coursesync',
+            [$other->id]
+        ));
+        $this->assertSame(0, $DB->count_records('block_coursesync_job'));
+    }
+
+    /**
+     * The teacher an automatic sync runs as is found, exported and deleted.
+     */
+    public function test_an_automatic_sync_is_found_exported_and_deleted(): void {
+        global $DB;
+
+        $teacher = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        schedule::enable($this->instanceid, (int) $this->course->id, (int) $teacher->id, 'weekly');
+
+        $contextids = provider::get_contexts_for_userid($teacher->id)->get_contextids();
+        $this->assertSame([(int) $this->blockcontext->id], array_map('intval', $contextids));
+        $this->assertSame([], provider::get_contexts_for_userid($other->id)->get_contextids());
+
+        $userlist = new \core_privacy\local\request\userlist($this->blockcontext, 'block_coursesync');
+        provider::get_users_in_context($userlist);
+        $this->assertSame([(int) $teacher->id], array_map('intval', $userlist->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
+        $exported = writer::with_context($this->blockcontext)->get_data([get_string('privacy:path:schedule', 'block_coursesync')]);
+        $this->assertSame('weekly', $exported->schedules[0]['frequency']);
+
+        provider::delete_data_for_user(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
+        $this->assertSame(0, $DB->count_records('block_coursesync_schedule'));
+    }
+
+    /**
+     * Everything in a block's context goes, jobs included.
+     */
+    public function test_background_jobs_go_with_the_context(): void {
+        global $DB;
+
+        $this->record_job($this->getDataGenerator()->create_user()->id);
+        provider::delete_data_for_all_users_in_context($this->blockcontext);
+
+        $this->assertSame(0, $DB->count_records('block_coursesync_job'));
     }
 
     /**

@@ -26,6 +26,9 @@ require_once(__DIR__ . '/../../config.php');
 
 use block_coursesync\activity;
 use block_coursesync\connection;
+use block_coursesync\course_copy;
+use block_coursesync\job;
+use block_coursesync\schedule;
 use block_coursesync\local\handler\handler_registry;
 use block_coursesync\local\long_run;
 use block_coursesync\sync_result;
@@ -73,8 +76,48 @@ $PAGE->navbar->add(get_string('synctitle', 'block_coursesync'));
 
 $record = connection::get($instanceid);
 
+// A run already waiting or running for this block is shown, rather than another
+// being offered: the ticks it holds were chosen against an earlier list.
+$waiting = job::active_for($instanceid);
+
+if ($waiting) {
+    redirect(new moodle_url('/blocks/coursesync/job.php', ['id' => $waiting->id]));
+}
+
+// In the background, when the site has that on and cron is running: the page
+// records what was ticked and shows how it is going. Otherwise it runs here.
+// Before any output, so the redirect is clean.
+if ($confirm && connection::is_mapped($record) && job::available()) {
+    require_sesskey();
+    $queued = job::queue_activities($instanceid, $course->id, (int) $USER->id, $chosen, $questionsonly, (bool) $updatesections);
+
+    if ($queued) {
+        redirect(new moodle_url('/blocks/coursesync/job.php', ['id' => $queued->id]));
+    }
+
+    // Refused: another run got there first. Never run it here as well - cron would run the queued one too, and the
+    // same ticks would be acted on twice. Back to this page, which shows the one that is waiting.
+    redirect(new moodle_url('/blocks/coursesync/sync.php', ['instanceid' => $instanceid, 'courseid' => $course->id]));
+}
+
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('synctitle', 'block_coursesync'));
+
+// Where a whole course of the source is copied into a new one, for those who may.
+if (course_copy::can_start($coursecontext)) {
+    echo html_writer::tag('p', html_writer::link(
+        new moodle_url('/blocks/coursesync/copycourse.php', ['instanceid' => $instanceid, 'courseid' => $courseid]),
+        get_string('copycourse', 'block_coursesync')
+    ));
+}
+
+// Where an automatic sync is switched on, when the site allows one and the person may.
+if (schedule::site_allows() && has_capability('block/coursesync:configure', $coursecontext)) {
+    echo html_writer::tag('p', html_writer::link(
+        new moodle_url('/blocks/coursesync/schedule.php', ['instanceid' => $instanceid, 'courseid' => $courseid]),
+        get_string('scheduletitle', 'block_coursesync')
+    ));
+}
 
 if (!connection::is_mapped($record)) {
     if (has_capability('block/coursesync:configure', $coursecontext)) {
@@ -582,6 +625,7 @@ require_sesskey();
 
 // Only what was ticked. An empty selection is a decision, not a request to copy
 // everything, so it is passed through as the empty set rather than as null.
+//
 long_run::begin();
 $result = syncer::run($instanceid, $course->id, true, null, $chosen, $questionsonly, (bool) $updatesections);
 

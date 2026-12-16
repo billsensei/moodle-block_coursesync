@@ -142,7 +142,7 @@ class submission_pull {
         // Written down whatever happened - but not when pulling was never
         // allowed to begin: that is not a pull that happened.
         if (!in_array($result->errorkey, self::NOT_ALLOWED, true)) {
-            history::record_grade_pull(
+            $result->runid = history::record_grade_pull(
                 $blockinstanceid,
                 $courseid,
                 (int) $USER->id,
@@ -339,7 +339,10 @@ class submission_pull {
             'chosenfiles' => $chosenfiles,
         ];
 
+        $done = 0;
+
         foreach ($copies as $remotecmid => $cm) {
+            \block_coursesync\local\progress::report($done++, count($copies), (string) $cm->name);
             $item = $remote[$remotecmid] ?? null;
             $reason = self::assignment_problem($cm, $item);
 

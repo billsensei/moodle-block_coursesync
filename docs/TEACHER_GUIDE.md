@@ -53,7 +53,13 @@ shows you where you are.
 
 ### Step 1 — the other site
 
-Enter the web address of the site you are pulling from. The front page address
+**If you were given a setup code** (a line starting `cs1.`), paste it into **Setup
+code** and choose **Use this code**. That fills in the address, the token and, usually,
+the course, tests the connection and takes you to the end of the wizard; skip the rest
+of this section except step 4 if the code carried no course. Whoever runs the other
+site makes the code with *Prepare this site as a source*. Treat it like a password.
+
+Otherwise, enter the web address of the site you are pulling from. The front page address
 only, with nothing after it.
 
 It must start with `https://`. This is not fussiness: the token you are about to
@@ -296,6 +302,50 @@ Who is allocated to mark whom is not copied.
 
 A copy made before version 1.38.0 does not gain these settings by itself. It
 gets them when it is next updated or copied again.
+
+### When the site runs syncs in the background
+
+If your administrator has switched on **Run syncs in the background**, choosing **Copy the ticked activities** does not
+copy inside the page. You see a page saying the sync is waiting, then running with a progress bar, then how it went. You
+can leave the page: the run carries on, as you, and the activities appear in the course when it has finished.
+
+- While a run is waiting or running, **Check now** takes you to its page instead of offering another run.
+- If it has waited a long while, the page offers **Cancel this run**. Cancelling only stops one that has not started.
+- If you are removed from the course or lose the permission before it starts, it does not run, and the page says so.
+- If Moodle's background tasks are not running, nothing is queued: the sync runs in the page as it always has.
+
+This covers the grade, quiz attempt, submission and marks pulls as well. You still see the preview and tick what to
+pull on the page; choosing **Pull the ticked ...** queues it. When it has finished you see how many were written, kept as
+they were and skipped for each activity, as in the sync history. Which students and what grades is not kept, so it is not
+shown: the button **Look at what is left to pull** opens the preview again, which lists anything kept as it was.
+
+### Automatic sync
+
+If your administrator has allowed **Automatic syncs** and you may configure the block, the sync page has an **Automatic
+sync** link. There you choose **Every hour**, **Every day** or **Every week**, or **Off**, and save.
+
+- It copies only what is **new**: not in the course in any form. It never replaces, updates or links anything.
+- Anything that changed on the other site since it was copied, that clashes with something in the course, or that
+  matches an activity here by name is left for you. You get a message when something was copied, or when what is waiting
+  changes, and you decide on the sync page as usual. You are not told again about the same waiting items.
+- It runs as **you**, the person who last saved the page, with your permissions. If you are suspended, leave the course
+  or lose the permission to sync, it stops and the site administrators are told. Saving the page again, as someone who
+  can sync the course, starts it again.
+- Nothing new means nothing is recorded: no history entry and no message.
+
+### Copy a whole course
+
+For managers, and anyone an administrator has given the permissions. On the sync page of a course whose block is already
+connected, choose **Copy a whole course**. Type the other site's course ID or short name, pick the category, and change
+the names if you want to (leave them empty to use the source's). Press **Create the course and copy**.
+
+- The new course is **hidden**. Look it over, then make it visible.
+- It gets the source's settings, sections and activities, and its own Course Sync block, so you can sync it again later.
+- If a course here already has that short name, type a different one. Nothing is made until you do.
+- No people, enrolments, groups or grades are copied.
+- The course image comes across only if this site's course-image settings accept it.
+- The number of announcements is set when the copy finishes without failures; otherwise set it in the course settings.
+- If something fails after the course is made, the course stays. Use **Sync now** on its block to carry on.
 
 ## Flagged activities
 
@@ -597,6 +647,15 @@ Each line says what would happen to it:
   teacher removed here after it was pulled is offered again as **New**, with a note;
   leave it unticked to keep it removed.
 - **Already the same** - nothing to do.
+
+**A mark missing from the gradebook.** Under a marking workflow, versions 1.22.0 to
+1.37.1 showed a pulled mark as Released but never put it in the gradebook. If you pulled
+marks that way, pulling again lists those students as **Updated**, with a note that the
+mark never reached the gradebook. Tick them to put it there. Nothing else about the
+mark changes, a grade already in the gradebook is left alone, and a mark you changed
+here is left as it is. A mark that is only a comment is not covered. If the other site
+no longer shares the assignment, select the students on the assignment's grading page
+and set the marking workflow state to **Released** again.
 
 If **Pull grades** had already put a gradebook override on that student's grade,
 and nobody has changed it, it is removed once the real grade is in (the table

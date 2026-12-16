@@ -308,6 +308,69 @@ class syncer {
     }
 
     /**
+     * What an automatic run may copy: the activities that are not here in any form.
+     *
+     * Decided from what is in the course now, inside the run's lock. Anything with a copy here, a clash with
+     * something here, or a match by type and name is not copied, and is counted in $result->waiting, because
+     * copying it again, replacing it or linking it is for a person to say. What the plugin cannot handle is left
+     * out quietly: it would be reported again every run.
+     *
+     * @param int $courseid
+     * @param int $blockinstanceid
+     * @param activity[] $activities everything the source listed
+     * @param sync_result $result its waiting list is filled in
+     * @return activity[] the ones to copy
+     */
+    protected static function new_only(int $courseid, int $blockinstanceid, array $activities, sync_result $result): array {
+        $copies = self::existing_copies($courseid);
+        $pulled = history::pulled_map($blockinstanceid);
+        $unrecognised = [];
+        $unrecognisedactivities = [];
+
+        foreach ($activities as $activity) {
+            if (!handler_registry::supports($activity->modname)) {
+                continue;
+            }
+
+            $existing = $copies[self::build_idnumber($activity->cmid)] ?? 0;
+
+            if ($existing > 0) {
+                $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
+
+                // A clash, or a copy that has changed on the source since: for a person to decide.
+                if ($pulledat === null || self::changed_since($activity, $pulledat)) {
+                    $result->waiting[] = (int) $activity->cmid;
+                }
+
+                continue;
+            }
+
+            $unrecognised[] = (int) $activity->cmid;
+            $unrecognisedactivities[(int) $activity->cmid] = $activity;
+        }
+
+        if ($unrecognised === []) {
+            return [];
+        }
+
+        $found = local\existing_match::find($courseid, $activities, $unrecognised);
+        $held = array_merge(array_keys($found['matched']), array_map('intval', $found['ambiguous']));
+        $new = [];
+
+        foreach ($unrecognisedactivities as $cmid => $activity) {
+            if (in_array($cmid, $held, true)) {
+                $result->waiting[] = $cmid;
+
+                continue;
+            }
+
+            $new[] = $activity;
+        }
+
+        return $new;
+    }
+
+    /**
      * Link the source's activities that are already here under another guise.
      *
      * A match (see local\existing_match) with an empty ID number here gets
@@ -373,6 +436,9 @@ class syncer {
      * @param int[]|null $only remote course module ids the teacher chose; null means everything
      * @param int[]|null $questionsonly remote quiz ids whose questions, and not the quiz, were chosen
      * @param bool $updatesections also bring the sections already here into line with the source's
+     * @param bool $newonly an automatic run: copy only what is not here in any form, decided inside the lock so a
+     *      copy made a moment ago by someone else is left alone, link nothing, and move no marker. With nothing new
+     *      it writes no history row.
      * @return sync_result
      */
     public static function run(
@@ -382,7 +448,8 @@ class syncer {
         ?http_client $client = null,
         ?array $only = null,
         ?array $questionsonly = null,
-        bool $updatesections = false
+        bool $updatesections = false,
+        bool $newonly = false
     ): sync_result {
         global $USER;
 
@@ -406,7 +473,16 @@ class syncer {
         }
 
         try {
-            return self::run_locked($blockinstanceid, $courseid, $full, $client, $only, $questionsonly, $updatesections);
+            return self::run_locked(
+                $blockinstanceid,
+                $courseid,
+                $full,
+                $client,
+                $only,
+                $questionsonly,
+                $updatesections,
+                $newonly
+            );
         } finally {
             $lock->release();
         }
@@ -462,6 +538,7 @@ class syncer {
      * @param int[]|null $only
      * @param int[]|null $questionsonly remote quiz ids whose questions alone were chosen
      * @param bool $updatesections whether sections already here are to be brought into line
+     * @param bool $newonly an automatic run: copy only what is not here in any form
      * @return sync_result
      */
     protected static function run_locked(
@@ -471,7 +548,8 @@ class syncer {
         ?http_client $client,
         ?array $only,
         ?array $questionsonly = null,
-        bool $updatesections = false
+        bool $updatesections = false,
+        bool $newonly = false
     ): sync_result {
         global $USER;
 
@@ -519,9 +597,22 @@ class syncer {
 
         $activities = self::subsections_first($found->activities);
 
-        // Activities already here under another guise - same type and name,
-        // no marker - are linked now, ticked or not: see link_matches().
-        [$linked, $owned] = self::link_matches($course->id, $activities, $result);
+        if ($newonly) {
+            // Nothing is linked or updated: what is not clearly new is left for a person, and counted.
+            $activities = self::new_only($course->id, $blockinstanceid, $activities, $result);
+            $linked = [];
+            $owned = [];
+            $chosen = null;
+
+            if ($activities === []) {
+                // Nothing to do is not a run: no history row, or an hourly schedule would fill the history.
+                return $result;
+            }
+        } else {
+            // Activities already here under another guise - same type and name,
+            // no marker - are linked now, ticked or not: see link_matches().
+            [$linked, $owned] = self::link_matches($course->id, $activities, $result);
+        }
 
         $questionsonly = array_map('intval', $questionsonly ?? []);
 
@@ -585,7 +676,7 @@ class syncer {
         // partial failure would hide the activities that did not make it, and
         // moving it past something the teacher deliberately left out would mean
         // never being offered it again.
-        if ($result->is_clean() && !$result->has_deselected()) {
+        if (!$newonly && $result->is_clean() && !$result->has_deselected()) {
             connection::set_last_sync($blockinstanceid, $runstarted);
             $result->lastsyncupdated = true;
         }
@@ -622,7 +713,11 @@ class syncer {
         array $questionsonly,
         array $pulled
     ): void {
-        foreach ($activities as $activity) {
+        $total = count($activities);
+
+        foreach (array_values($activities) as $done => $activity) {
+            \block_coursesync\local\progress::report($done, $total, (string) $activity->name);
+
             // A quiz whose questions alone were chosen. Ticking the quiz as
             // well wins: it brings the questions with it.
             if (
@@ -648,6 +743,8 @@ class syncer {
                 $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorcreatefailed');
             }
         }
+
+        \block_coursesync\local\progress::report($total, $total);
     }
 
     /**

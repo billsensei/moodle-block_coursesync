@@ -25,6 +25,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use block_coursesync\history;
+use block_coursesync\local\pull_counts_table;
 use block_coursesync\sync_result;
 use core\output\html_writer;
 
@@ -113,79 +114,6 @@ if ($runs === []) {
             );
     };
 
-    // Renders a grade pull's per-activity counts - gradebook grades, then
-    // quiz attempts - or a line saying there were none. A run from before
-    // attempts came has no kind on its rows: they are all grades.
-    $rendergradecounts = function (array $activities) use ($coursecontext): string {
-        if ($activities === []) {
-            return html_writer::tag('p', get_string('historynothing', 'block_coursesync'));
-        }
-
-        $tables = [
-            'grade' => [
-                'gradessectiongrades',
-                ['gradescolactivity', 'gradescoladd', 'gradescolupdate', 'gradescolsame', 'gradescolconflict',
-                    'gradescolskipped', 'gradescolreleased'],
-                ['add', 'update', 'same', 'conflict', 'skipped', 'released'],
-            ],
-            'submission' => [
-                'submissionssection',
-                ['submissionscolassignment', 'gradescoladd', 'gradescolupdate', 'submissionscolsame', 'gradescolconflict',
-                    'gradescolskipped'],
-                ['add', 'update', 'same', 'conflict', 'skipped'],
-            ],
-            'mark' => [
-                'markssection',
-                ['submissionscolassignment', 'gradescoladd', 'gradescolupdate', 'submissionscolsame', 'gradescolconflict',
-                    'gradescolskipped', 'markscolreleased'],
-                ['add', 'update', 'same', 'conflict', 'skipped', 'released'],
-            ],
-            'attempt' => [
-                'attemptssection',
-                ['attemptscolquiz', 'gradescoladd', 'gradescolupdate', 'attemptscolsame', 'gradescolconflict',
-                    'gradescolskipped'],
-                ['add', 'update', 'same', 'conflict', 'skipped'],
-            ],
-        ];
-        $out = '';
-
-        foreach ($tables as $kind => [$headingkey, $columns, $outcomes]) {
-            $rows = '';
-
-            foreach ($activities as $activity) {
-                if (($activity['kind'] ?? 'grade') !== $kind) {
-                    continue;
-                }
-
-                $cells = html_writer::tag('td', format_string($activity['name'] ?? '', true, ['context' => $coursecontext]));
-
-                foreach ($outcomes as $outcome) {
-                    $cells .= html_writer::tag('td', (int) ($activity[$outcome] ?? 0));
-                }
-
-                $rows .= html_writer::tag('tr', $cells);
-            }
-
-            if ($rows === '') {
-                continue;
-            }
-
-            $head = '';
-
-            foreach ($columns as $key) {
-                $head .= html_writer::tag('th', get_string($key, 'block_coursesync'));
-            }
-
-            $out .= html_writer::tag('h5', get_string($headingkey, 'block_coursesync'), ['class' => 'mt-3'])
-                . html_writer::tag(
-                    'table',
-                    html_writer::tag('thead', html_writer::tag('tr', $head)) . html_writer::tag('tbody', $rows),
-                    ['class' => 'table table-sm table-striped']
-                );
-        }
-
-        return $out;
-    };
 
     foreach ($runs as $run) {
         $badgeclass = match ($run->status) {
@@ -248,7 +176,7 @@ if ($runs === []) {
         if ($isgrades) {
             // Counts per activity only: which students and what grades are
             // deliberately not kept (see history::record_grade_pull()).
-            $body .= $rendergradecounts($run->pulled);
+            $body .= pull_counts_table::render($run->pulled, $coursecontext);
 
             echo html_writer::tag(
                 'details',

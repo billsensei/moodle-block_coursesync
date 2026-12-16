@@ -31,7 +31,9 @@ require_once(__DIR__ . '/../../config.php');
 use block_coursesync\connection;
 use block_coursesync\form\remote_course_form;
 use block_coursesync\form\remote_url_form;
+use block_coursesync\form\setup_code_form;
 use block_coursesync\form\token_form;
+use block_coursesync\local\pairing_code;
 use block_coursesync\remote_client;
 use core\output\html_writer;
 
@@ -92,6 +94,7 @@ if ($step === 0) {
 $urlform = new remote_url_form($pageurl);
 $tokenform = new token_form($pageurl);
 $courseform = new remote_course_form($pageurl);
+$codeform = new setup_code_form($pageurl);
 
 $urlform->set_data([
     'instanceid' => $instanceid,
@@ -104,6 +107,12 @@ $tokenform->set_data([
     'courseid' => $courseid,
     'step' => 2,
 ]);
+$codeform->set_data([
+    'instanceid' => $instanceid,
+    'courseid' => $courseid,
+    'step' => 1,
+    'usecode' => 1,
+]);
 $courseform->set_data([
     'instanceid' => $instanceid,
     'courseid' => $courseid,
@@ -111,8 +120,55 @@ $courseform->set_data([
     'remotecourse' => $record->remotecourseref ?? '',
 ]);
 
-if ($urlform->is_cancelled() || $tokenform->is_cancelled() || $courseform->is_cancelled()) {
+if ($urlform->is_cancelled() || $tokenform->is_cancelled() || $courseform->is_cancelled() || $codeform->is_cancelled()) {
     redirect($courseurl);
+}
+
+// The quick way: one setup code from the source site, which fills in the address, the token and the course.
+if ($data = $codeform->get_data()) {
+    [$decoded] = pairing_code::decode($data->setupcode);
+
+    if ($decoded !== null) {
+        // The order matters: setting the address discards any token that was there.
+        connection::set_url($instanceid, $course->id, $decoded->url);
+        connection::set_token($instanceid, $decoded->token);
+
+        $ping = remote_client::ping($decoded->url, $decoded->token);
+
+        if (!$ping->success) {
+            connection::record_failure($instanceid, $ping->errorkey);
+            redirect(new moodle_url($pageurl, ['step' => 3]));
+        }
+
+        connection::record_success($instanceid, $ping->sitename, $ping->release);
+
+        if ($decoded->course !== '') {
+            $resolved = remote_client::resolve_course($decoded->url, $decoded->token, $decoded->course);
+
+            if ($resolved->success) {
+                connection::set_remote_course($instanceid, $decoded->course, $resolved);
+                redirect(
+                    new moodle_url($pageurl, ['step' => 4]),
+                    $resolved->get_message(),
+                    null,
+                    \core\output\notification::NOTIFY_SUCCESS
+                );
+            }
+        }
+
+        // No course in the code (the source was set up for a category), or it was not found there: the person
+        // chooses one, on the same step they would have reached anyway. A course the code named but the other site
+        // would not give is said, not dropped.
+        $notice = get_string('setupcodeconnected', 'block_coursesync', s($ping->sitename));
+        $type = \core\output\notification::NOTIFY_SUCCESS;
+
+        if (isset($resolved) && !$resolved->success) {
+            $notice .= ' ' . $resolved->get_message();
+            $type = \core\output\notification::NOTIFY_WARNING;
+        }
+
+        redirect(new moodle_url($pageurl, ['step' => 4]), $notice, null, $type);
+    }
 }
 
 if ($data = $urlform->get_data()) {
@@ -210,6 +266,9 @@ if (\block_coursesync\remote_url::is_unencrypted($record->remoteurl ?? '')) {
 }
 
 if ($step === 1) {
+    echo html_writer::tag('p', get_string('setupcodeintro', 'block_coursesync'));
+    $codeform->display();
+    echo $OUTPUT->heading(get_string('setupcodeor', 'block_coursesync'), 4);
     echo html_writer::tag('p', get_string('setupstep1intro', 'block_coursesync'));
     $urlform->display();
 } else if ($step === 2) {
@@ -217,6 +276,7 @@ if ($step === 1) {
 
     echo $OUTPUT->heading(get_string('setupstep2', 'block_coursesync'), 3);
     echo html_writer::tag('p', get_string('setupstep2intro', 'block_coursesync', s($remoteurl)));
+    echo $OUTPUT->notification(get_string('setupstep2quick', 'block_coursesync'), 'info', false);
 
     // The manual steps. These mirror docs/REMOTE_SETUP.md exactly; if you change
     // one, change the other.

@@ -147,3 +147,19 @@ Feature: Pulling students' assignment submissions from the other site
     And Course Sync submission pulling is switched on
     When I am on the "DEST" "block_coursesync > Submissions" page logged in as "teacher1"
     Then I should see "The other site does not share assignment submissions"
+
+  Scenario: With background runs on, a submission pull is queued, run by cron, and its counts shown
+    Given Course Sync submission sharing is switched on
+    And Course Sync submission pulling is switched on
+    And Course Sync background runs are switched on
+    When I am on the "Destination Course" course page logged in as "teacher1"
+    And I follow "Pull Submissions"
+    And I press "Pull the ticked work"
+    Then I should see "Your sync is waiting"
+    And I should see "Pulling assignment submissions from the other site"
+
+    When I run all adhoc tasks
+    And I reload the page
+    Then I should see "The pull has finished"
+    And I should see "The pull has finished: 3 written"
+    And I should not see "Sam Student"

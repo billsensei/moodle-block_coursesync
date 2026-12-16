@@ -85,6 +85,9 @@ class grade_pull_result {
     /** @var bool True when every attempt each student handed in was asked for, so the counts are of attempts. */
     public bool $everyattempt = false;
 
+    /** @var int The history row the pull was written to; 0 when it was never allowed to begin. */
+    public int $runid = 0;
+
     /**
      * @var \stdClass[] Things worth knowing that do not stop anything: key (a language string
      *      identifier) and a (its placeholders). Not outcomes, so they are not counted.

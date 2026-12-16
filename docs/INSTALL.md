@@ -50,7 +50,13 @@ list **Course Sync**.
 
 ## 2. Set up the source site
 
-Full detail, with the screens named, is in
+**The quick way (v1.41.0 and later):** *Site administration → Plugins → Blocks →
+Course Sync → Prepare this site as a source* does steps 1 to 6 below for you and
+gives you one **setup code** to paste into the other site's setup wizard. It shows
+what it will change first. Details: [REMOTE_SETUP.md](REMOTE_SETUP.md#the-quick-way).
+From the command line: `php blocks/coursesync/cli/prepare_source.php --course=SHORTNAME`.
+
+By hand, with the screens named, is in
 [REMOTE_SETUP.md](REMOTE_SETUP.md). In brief:
 
 1. *Advanced features* → tick **Enable web services**.
@@ -137,6 +143,25 @@ sites.** Students are matched by username alone: nobody is created or enrolled,
 and a username that belongs to two different people would give one of them the
 other's grades. Two sites fed from the same directory or student system are the
 usual safe case.
+
+**Copying whole courses (destination).** The capability *Copy a whole course from the other site into a new course*
+(`block/coursesync:createcourse`) is given to managers and course creators at category level. A person also needs
+*Create courses* in the category and *configure* on the course they start from, so by default this is a manager's job. If
+your source site uses its own custom web service, add `block_coursesync_get_course_settings` and
+`block_coursesync_get_course_file` to it.
+
+**Automatic syncs (destination, optional).** *Allow automatic syncs*, in the same settings page, is off by default. With it
+on, a teacher who may configure the block can ask for a sync every hour, day (the default) or week. The scheduled task
+*Course Sync: queue the automatic syncs that are due* runs every 15 minutes and only queues; the run is a background job,
+so Moodle's cron must be running. Runs copy new activities only and are made as the teacher who last saved the schedule,
+whose enrolment and permission are checked on every run. A schedule that cannot go on stops and the site administrators
+get a message. A category manager who is not enrolled in the course will stop it, by design.
+
+**Background runs (destination, optional).** *Run syncs in the background*, in the same settings page, is off by
+default. When it is on and Moodle's cron is running, **Check now** queues the copy and shows its progress instead of
+running inside the page, so a large course does not meet the web server's time limit. It runs as the teacher who asked,
+with their permissions checked when it starts. If cron has not started in the last ten minutes the copy runs in the page
+as before. The grade, attempt, submission and marks pulls are covered too, each needing its own pull permission.
 
 Each direction has its own switch, at *Site administration → Plugins → Blocks →
 Course Sync*, so turning on one side never turns on the other:

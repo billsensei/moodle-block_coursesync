@@ -1323,4 +1323,157 @@ final class marks_pull_test extends advanced_testcase {
 
         return $rows;
     }
+
+    /**
+     * A copy under a marking workflow with the source's released mark of 70 pulled into it, then put
+     * in the state versions 1.22.0 to 1.37.1 left it in: the grade saved while the workflow still
+     * held it back, so the gradebook was sent nothing, and released after.
+     *
+     * @return \stdClass the copy
+     */
+    protected function gradebook_left_empty(): \stdClass {
+        $source = $this->markable($this->source, ['name' => 'Flow', 'markingworkflow' => 1]);
+        $copy = $this->markable(
+            $this->course,
+            ['name' => 'Flow', 'markingworkflow' => 1],
+            ['idnumber' => 'coursesync-' . $source->cmid]
+        );
+        $this->give_mark($source, $this->sam, 70, 'Fine');
+        $object = $this->assign_object($source);
+        $flags = $object->get_user_flags((int) $this->sam->id, true);
+        $flags->workflowstate = marks::STATE_RELEASED;
+        $object->update_user_flags($flags);
+        $this->pull();
+
+        $cm = get_coursemodule_from_id('assign', $copy->cmid);
+        $assign = new local\mark_assign(\context_module::instance($copy->cmid), $cm, $this->course);
+        $flags = $assign->get_user_flags((int) $this->sam->id, true);
+        $flags->workflowstate = 'inmarking';
+        $assign->update_user_flags($flags);
+        $row = $assign->get_user_grade((int) $this->sam->id, true);
+        $assign->update_grade($row);
+        $flags->workflowstate = marks::STATE_RELEASED;
+        $assign->update_user_flags($flags);
+
+        $this->assertNull($this->book($copy), 'the old order should have left the gradebook empty');
+
+        return $copy;
+    }
+
+    /**
+     * What the gradebook shows for the student in an assignment.
+     *
+     * @param \stdClass $copy
+     * @return float|null
+     */
+    protected function book(\stdClass $copy): ?float {
+        $grades = grade_get_grades($this->course->id, 'mod', 'assign', $copy->id, [$this->sam->id]);
+        $final = $grades->items[0]->grades[$this->sam->id]->grade ?? null;
+
+        return $final === null ? null : (float) $final;
+    }
+
+    /**
+     * The entry about the student in one copy.
+     *
+     * @param grade_pull_result $result
+     * @param \stdClass $copy
+     * @return \stdClass
+     */
+    protected function entry_in(grade_pull_result $result, \stdClass $copy): \stdClass {
+        $entries = array_values(array_filter($result->entries, fn($e) => $e->cmid == $copy->cmid && $e->userid));
+        $this->assertCount(1, $entries);
+
+        return $entries[0];
+    }
+
+    /**
+     * A mark pulled before the fix, released but never in the gradebook, is offered, and ticking it
+     * puts it there; nothing else about it changes.
+     */
+    public function test_a_mark_missing_from_the_gradebook_is_put_there(): void {
+        global $DB;
+
+        $copy = $this->gradebook_left_empty();
+        $before = $DB->get_record('assign_grades', ['assignment' => $copy->id, 'userid' => $this->sam->id]);
+
+        $entry = $this->entry_in($this->preview(), $copy);
+        $this->assertSame(grade_pull_result::UPDATE, $entry->outcome);
+        $this->assertSame('markreasongradebook', $entry->reason);
+        $this->assertNull($this->book($copy), 'a preview writes nothing');
+
+        $this->assertSame(grade_pull_result::UPDATE, $this->entry_in($this->pull(), $copy)->outcome);
+        $this->assertEquals(70, $this->book($copy));
+        $after = $DB->get_record('assign_grades', ['assignment' => $copy->id, 'userid' => $this->sam->id]);
+        $this->assertEquals($before->grade, $after->grade);
+        $this->assertSame(1, $DB->count_records('block_coursesync_mark', ['assignid' => $copy->id]));
+
+        $this->assertSame(grade_pull_result::SAME, $this->entry_in($this->pull(), $copy)->outcome);
+    }
+
+    /**
+     * A mark someone changed here is not put in the gradebook by a repair: it is not what was pulled.
+     */
+    public function test_a_mark_changed_here_is_not_put_in_the_gradebook(): void {
+        global $DB;
+
+        $copy = $this->gradebook_left_empty();
+        $DB->set_field('assign_grades', 'grade', 55, ['assignment' => $copy->id, 'userid' => $this->sam->id]);
+
+        $entry = $this->entry_in($this->pull(), $copy);
+
+        $this->assertSame(grade_pull_result::SAME, $entry->outcome);
+        $this->assertNull($this->book($copy));
+        $this->assertEquals(55, $DB->get_field('assign_grades', 'grade', ['assignment' => $copy->id, 'userid' => $this->sam->id]));
+    }
+
+    /**
+     * A gradebook grade a teacher overrode is not a gap, whether they gave it a value or cleared it,
+     * and the repair leaves it.
+     */
+    public function test_a_gradebook_override_is_not_a_gap(): void {
+        global $DB;
+
+        $copy = $this->gradebook_left_empty();
+        $item = \grade_item::fetch(['courseid' => $this->course->id, 'itemtype' => 'mod', 'itemmodule' => 'assign',
+            'iteminstance' => $copy->id, 'itemnumber' => 0]);
+        $item->update_final_grade($this->sam->id, 40, 'test', null, FORMAT_MOODLE);
+        $DB->set_field('grade_grades', 'overridden', time(), ['itemid' => $item->id, 'userid' => $this->sam->id]);
+
+        $this->assertSame(grade_pull_result::SAME, $this->entry_in($this->pull(), $copy)->outcome);
+        $this->assertEquals(40, $this->book($copy));
+
+        // Cleared: nothing in the gradebook, on purpose.
+        $item->update_final_grade($this->sam->id, null, 'test', null, FORMAT_MOODLE);
+        $DB->set_field('grade_grades', 'overridden', time(), ['itemid' => $item->id, 'userid' => $this->sam->id]);
+
+        $this->assertSame(grade_pull_result::SAME, $this->entry_in($this->pull(), $copy)->outcome);
+        $this->assertNull($this->book($copy));
+    }
+
+    /**
+     * The repair is only for a marking workflow: without one an empty gradebook is somebody else's doing.
+     */
+    public function test_no_repair_without_a_marking_workflow(): void {
+        global $DB;
+
+        $this->mark_there(80, 'Good');
+        $this->pull();
+        $DB->delete_records('grade_grades', ['userid' => $this->sam->id]);
+
+        $this->assertSame(grade_pull_result::SAME, $this->entry_in($this->pull(), $this->here)->outcome);
+    }
+
+    /**
+     * Not released, not repaired: an unreleased mark is meant to be absent from the gradebook.
+     */
+    public function test_an_unreleased_mark_is_not_a_gap(): void {
+        global $DB;
+
+        $copy = $this->gradebook_left_empty();
+        $DB->set_field('assign_user_flags', 'workflowstate', 'inmarking', ['assignment' => $copy->id, 'userid' => $this->sam->id]);
+
+        $this->assertSame(grade_pull_result::SAME, $this->entry_in($this->pull(), $copy)->outcome);
+        $this->assertNull($this->book($copy));
+    }
 }

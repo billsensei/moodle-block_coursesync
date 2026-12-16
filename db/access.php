@@ -51,6 +51,18 @@ $capabilities = [
         ],
     ],
 
+    // Who may copy a whole course of the other site into a new course here, in a category. It is not enough alone:
+    // the copy starts from a course whose block they may configure, because the stored token is what reads the source.
+    'block/coursesync:createcourse' => [
+        'riskbitmask' => RISK_XSS,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSECAT,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+            'coursecreator' => CAP_ALLOW,
+        ],
+    ],
+
     // Who may trigger a sync of activities from the remote course.
     // It brings content from another site into this one, and replacing a
     // changed copy deletes the old one - hence the risks. What it may create

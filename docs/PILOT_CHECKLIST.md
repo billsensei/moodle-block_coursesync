@@ -116,6 +116,9 @@ read"*.
 - [ ] Use **See changes** before the first **Check now**
 - [ ] Check the results table: copied, flagged, skipped, failed
 - [ ] Open the synced activities and compare them with the source
+- [ ] Optional, on the destination: switch on *Run syncs in the background* (*Plugins → Blocks → Course Sync*), confirm cron
+      is running, then **Check now** on a course with a few activities: you should see "waiting", then the progress
+      bar, then "The run has finished". With cron stopped it should run in the page instead
 
 ## What to tell teachers up front
 

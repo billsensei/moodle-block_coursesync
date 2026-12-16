@@ -5961,3 +5961,195 @@ activity: `has_people_data()`, which asks each module's privacy provider.
 **Traps.** A filtered run of `handlers_test` fails on `RESOURCELIB_DISPLAY_NEW`, which some other test normally loads;
 the full suite passes. A mutation run whose output was empty was not evidence: rerun per test class. ugrep reads `$` in a
 `grep` pattern as an anchor; use `-F`.
+
+## Phase 124 - Putting old marks into the gradebook (v1.38.1-beta, build 2026121101), 2026-12-11
+
+**Ask.** "Start with 2": a repair for marks the Phase 123 fault left out of the gradebook.
+
+**Design.** No new button or page. In the marks pull, a mark that classify() calls SAME becomes UPDATE with reason
+`markreasongradebook` when it is demonstrably one of ours, untouched, released, the newest attempt, and the gradebook has
+nothing (or a null, un-overridden grade). The ordinary write then repeats the same mark in the right order. The preview,
+tick boxes and counts all work unchanged.
+
+**Why it is gated so tightly.** The mark is rewritten with the source's values and the repairer as grader. So a mark changed
+here, a gradebook override (even a cleared one), an unreleased mark, an earlier attempt and an assignment without workflow
+are all left alone. The workflow-flag check is also what keeps assignments without workflow at the same query count (475
+queries for a 20-student marks preview, as before).
+
+**Tests.** The fixture reproduces the old order for real: save the grade with the state held back, then release it. Seven
+checks: put there / preview writes nothing / second pull SAME; changed here; override with a value and cleared; no workflow;
+not released; only the newest attempt with every attempt pulled. Mutants removed one at a time: local-untouched, newest-only,
+released and override each failed a test. The override mutant first survived because the test never cleared a grade;
+fixed. The workflow-flag gate is a query saver only and no test can tell it from the released check.
+
+**Limits.** Needs the source to still have the assignment and share marks. A comment-only mark is not covered. The manual
+fallback (grading page, set state Released again) was tried on 5.0 and 5.3 with Moodle's own batch code and works.
+
+**Traps.** `$outcomes()` in the attempts test returns `update:reason` when a reason is set. The scratchpad is cleared when a
+session restarts: recreate the test runner before running anything.
+
+## Phase 125 - Background sync, part A (v1.39.0-beta, build 2026121201), 2026-12-11
+
+**Ask.** "Could we start on 3 next": background and scheduled syncing. User's answers: scheduled runs copy new activities only,
+run as the teacher who switched it on, and background manual sync is built first. This phase is only the first part, and only
+for Sync now; the four pulls and the schedule follow on the same job table and task.
+
+**Design.** `block_coursesync_job` (kind column so the pulls can reuse it), one adhoc task `run_job` run as the teacher,
+site setting `runinbackground` off by default, a progress page `job.php`. Written with the advisor's checklist: never re-run
+(one attempt, catch everything, record on the job), check the teacher's permission when it runs, one pending job per block,
+queue only when cron has started lately (otherwise run in the page as before), no `long_run::begin()` in cron, messages built
+from stored keys, privacy and block-deletion handled, pruning.
+
+**Decision.** v1.38.1-beta was never committed (the user answered no), so this release carries the marks repair too; the
+changelog says so.
+
+**Errors.**
+- The first Behat run failed on all queued scenarios: `redirect()` after `$OUTPUT->header()` ("redirect before you start page
+  output"). The queue branch had been put with the sync call, after the header. Moved before any output. PHPUnit could not see
+  this: it needs a real page. Lesson: a new redirect in an existing page needs a Behat step through it.
+- My first crash tests failed: `syncer::run()` catches nearly everything and records a failed run, so a thrown Error in the
+  mock client never reached the job's own safety net (job ended `done`). Added a test-only `$beforerun` hook so the test throws
+  inside the job's own step. Mutant check: with the catch narrowed, two tests error.
+- Lang strings written through a Python heredoc kept a literal backslash before `$a` (`{\$a}`): found by grep, fixed.
+- Mutants removed one at a time: attempts, catch, capability, status check, one-at-a-time, same-user, suspended, cron alive,
+  setting, stale, prune, cancel-running each failed a test. The block-belongs-to-course check survived at first (no test);
+  added `test_a_job_for_another_course_than_its_block_does_not_run`.
+
+**Limits.** Only Sync now is queued. No scheduled runs yet. Needs cron: with it stopped, runs happen in the page. The page
+refreshes every five seconds with a header, no JavaScript.
+
+**Found by the second advisor pass (all fixed, v1.39.0-beta).**
+- `sync.php` fell through to an in-page run when queueing was refused (lock busy or a job just queued by a second click).
+  Cron would then also run the queued job: the same ticks twice. Now a refusal redirects back to the page, which shows the
+  waiting job. Never run in the page from inside the "background is available" branch.
+- PHPUnit could not show this one: Moodle's cron cancels a task whose user is suspended or deleted *before* `execute()`
+  (`Cancelling task`), so the job stayed `queued` for ever and blocked the block's Sync now. Reproduced with the real
+  `admin/cli/adhoc_task.php --execute` on the 5.0 and 5.3 sites. Fix: `active_for()` (and the job page) finish a queued job
+  whose user core would refuse as `errorjobuser`. Test: `test_a_job_whose_user_was_suspended_does_not_hold_up_the_block`.
+- Real-cron checks used a throwaway script that inserts a `block_instances` row directly: `block_manager::add_block()` refuses
+  in CLI (no user). The block was unmapped, so the sync stopped at "not mapped"; no live pull between two sites was run.
+- Test runs: the first "all tests" run had no filter and started on Moodle core's 28,967 tests. Use
+  `--testsuite block_coursesync_testsuite`.
+
+## Phase 126 - Background pulls (v1.39.0-beta, same build as Phase 125, uncommitted), 2026-12-11
+
+**Ask.** "Let's work on the pull pages next." The user chose the finish page: counts only, re-open the preview for detail.
+So no student or grade is stored for it, and `params` (hashed keys that identify students) is cleared when a run ends.
+
+**Design.** One job kind per pull (history::KIND_*), a capability per kind, one queue path, `job::go_to()` for refusals, the
+counts table moved to `local\pull_counts_table` so the history and the finish page read alike, `local\progress` as a neutral
+reporter, `grade_pull_result::runid` set by the three engines so the job can point at its history row. A pull the engine
+refuses at run time has no history row, so the job ends failed with the engine's key.
+
+**Tests.** `tests/job_pull_test.php` (through `runAdhocTasks`, as a person holding only that pull's rights): marks, submissions,
+grades; a choice matching nothing pulls nothing; the other kind's right is not enough; switched off while waiting; progress;
+empty/null choices refused. Seven mutants each failed a test (kind->capability, params cleared, dispatch, failed-without-run,
+picked rebuild, null-only-for-grades, runid assignment). Behat: one queued scenario in each pull feature.
+
+**Traps.** The three pages print the header before their confirm branch: the queue branch had to go before it (as Phase 125's
+sync.php). The submissions Behat count was 3, not the 2 I guessed: guessing a count from another scenario is not a test; found
+by trying candidates. Progress is reported at the start of each activity, so a pull ends with done = total - 1 on the job row;
+the finish page does not use it.
+
+**Real cron for the pulls (2026-12-11).** `admin/cli/adhoc_task.php --execute` on the 5.0 and 5.3 live sites, with the site as
+its own mapped source over real HTTPS: a marks job queued as a teacher holding only `pullmarks` + `mod/assign:grade` was done,
+the grade (77) was written, the history row had the teacher's id, `params` was NULL; a grades job for the same teacher failed
+`errorjobcapability`. A throwaway script (not in the repo) did the setup: `\core\user::create_user` is 5.3-only, so it needs
+the `user_create_user` fallback on 5.0, as the Behat step has. Still not tested: two separate sites, MariaDB, GitHub CI.
+
+## Phase 127 - Automatic (scheduled) syncs (v1.39.0-beta, build 2026121203, uncommitted), 2026-12-11
+
+**Ask.** "Yes, start on the scheduled runs." Decided earlier: new activities only; changed/flagged items wait for a
+teacher and the teacher is told; runs as the teacher who switched it on, re-checked each run; stop and tell an
+administrator if they can't.
+
+**Design.** `block_coursesync_schedule` (one per block), `schedule` class, a task that only queues, a scheduled job
+kind-of-activities with `params.scheduled`. `syncer` got a trailing `$newonly` flag: the new/not-new decision is inside
+the lock. Nothing new = no history row, job row deleted, no message. Messages: `scheduledsync` to the teacher (copied,
+flagged, or waiting set changed by hash; a repeat failure once by `lasterror`), `schedulestopped` to administrators.
+
+**Traps.** (1) `MESSAGE_DEFAULT_LOGGEDIN/LOGGEDOFF` no longer exist: `MESSAGE_PERMITTED + MESSAGE_DEFAULT_ENABLED`; it broke
+the PHPUnit init on all four sites, so init after any new `db/messages.php`. (2) `existing_match::find()['ambiguous']` is a
+list of ids, not a map. (3) phpdoc wants every param of the protected `run_locked()` documented. (4) The first
+"teacher leaves" test passed even with the enrolment check removed, because the role also gave the permission: a
+mutant found it; the test now grants the permission at site level so only enrolment can stop the run. (5) `behat` on
+5.1+ needs the `public/blocks/coursesync/...` path, or it says "No scenarios".
+
+**Tests.** `tests/schedule_test.php` (21 with data provider), privacy and upgrade tests, Behat `automatic_sync.feature`.
+18 mutants over `schedule`, `job` and `syncer`; two survived. The enrolment guard in `job::refusal()` got the fix above and then
+died. The `active_for` skip in `schedule::tick()` is equivalent: `job::queue()` returns null for a block with an active job, so the
+last-run time still does not move; it is kept as an early, clear exit and is not a gap.
+
+## Phase 128 - Copy a whole course (v1.40.0-beta, build 2026121301, uncommitted), 2026-12-12
+
+**Ask.** Item 4 of the ideas list. Decided: start from a course with a connected block (its token is reused); new course
+hidden; managers and course creators; and keep the rule that choosing a source course needs `block/coursesync:configure`,
+so by default it is a manager's job.
+
+**Design.** `course_copy::create()` makes the course, block and connection; the copying is an ordinary full sync with
+section updates, so sections, activities, background running and history needed nothing new. Two source functions for the
+settings and course files.
+
+**Traps.** (1) A new course with `newsitems` above 0 gets an announcements forum from mod_forum's observer; the sync then
+matches it by name and links it, so the source's forum is silently never copied. Counting news forums did not catch it (still
+one); only checking the forum's own description did. (2) The front-page and category-filter guards survived mutation until
+tests aimed at them exactly. Review then found: the sync had only ever been run as an administrator; `overviewfiles` was
+written without asking `course_overviewfiles_options()`; and writing `newsitems` before a queued sync left the forum trap
+open to any course edit, so it is written after a clean run. (3) A restart cleared the scratchpad, taking the test runner scripts with it, and a version
+bump needs the PHPUnit sites re-initialised.
+
+**Tests.** `tests/course_copy_test.php` (16): the source is the same site, the mock running the real external functions, so
+both ends are exercised together. Behat `copy_course.feature` (6 scenarios).
+
+## Phase 129 - Prepare a source site, and the setup code (v1.41.0-beta, build 2026121601, uncommitted), 2026-12-16
+
+**Ask.** Users find setting up a quicker, easier path hard (eleven manual source-site steps, three values to copy). Plan was
+phases 1 and 2 of a five-phase idea: the source-site steps done by one admin page (and a CLI), and one setup code pasted into
+the destination wizard. User approved those two on top of an uncommitted v1.40.0. Two questions went unanswered and the
+defaults taken were: yes to the page changing this site's own settings (it only ever changes the site the admin is signed in
+to), and the sync account is a username field that is created if missing and reused if it exists.
+
+**Design.** `local/source_setup` (`validate`, `plan` - changes nothing, `apply` - idempotent, one transaction), `local/pairing_code`
+(`cs1.` + base64url JSON + six check characters), admin page `preparesource.php` (plan, then a POST confirm with sesskey; the
+token is shown on that response only), `cli/prepare_source.php`, `setup_code_form` and a branch in `setup.php`.
+
+**Errors and traps.**
+1. `user_create_user()` no longer exists on Moodle 5.3 (`\core\user::create_user()`); found by reading before writing, because
+   an advisor asked for the 5.1-5.3 signatures to be checked. The existing Behat step already had the guard.
+2. First real run on site A failed: a site that never saved its no-reply address has `$CFG->noreplyaddress` unset, so the
+   account's e-mail was NULL (not-null violation). PHPUnit's site has the setting, so no test could have found it. Fallback is
+   a reserved `noreply@example.invalid`; a test unsets the setting.
+3. The failed run left a database transaction open ("active database transaction detected at shutdown"). Now caught and rolled
+   back. **PHPUnit runs each test inside a transaction, so the rollback cannot be seen there** (counts after a rollback were
+   unchanged); it was proved on site A by forcing the token step to fail and checking users, roles, assignments and tokens were
+   unchanged. The PHPUnit test only checks the failure is reported.
+4. A "Prohibit" test failed because `apply()` repairs its own role's definition: a Prohibit written into the role itself is
+   overwritten with Allow (right: it is our role). The test now uses an override in the course, which `apply()` leaves alone and
+   reports as `errorpreparecheckreader`.
+5. Behat: a textarea is only a findable field with a real `<label for>` (an `aria-label` is not matched); "matches value" is
+   equality, not a regex; the `definition_exact` selector is not registered; and Behat fails any step that lands on an access
+   denied page, so "a teacher cannot open it" is a PHPUnit test (`prepare_page_test`: `check_access()`), not a Behat scenario. The
+   plugin settings are only added to the admin tree when the current user may configure the site, so the test signs in as admin
+   before building it.
+6. **Review found the account-reuse hole.** Tests had only used an account `apply()` made itself. Running it for a second
+   course with the default username added a second reader assignment and reused the first token, so the first partner's
+   token read both courses while the plan still said "only this course"; and naming a teacher's own account would carry
+   their courses into the token. New plan step `accountscope` (blocked when the account holds a role other than the site-wide
+   REST role, or an enrolment, outside the chosen course or category; checked by context path so a re-run for the same place
+   is still all done). Four tests, and a mutant that empties the check is killed by three of them. Also from review: a
+   course named in the code that the other site would not give was silently dropped (now a warning with the reason), and
+   core's `generate_token()` leaves a token id in the session (now cleared). **A language string added after the last cache
+   purge shows as `[[key]]` on a live site; purge caches before looking at the page.** Not tested: a ping with a site policy
+   switched on (`policyagreed` is set on the account, but whether a new policy version resets it is unknown).
+7. **Environment.** After a VM restart the host-only address 192.168.56.10 was missing, so the web containers would not start
+   (`cannot assign requested address`); added with `sudo ip addr add 192.168.56.10/24 dev eth1` (lost at reboot). The web
+   containers then could not resolve `db-*` until recreated with `docker compose up -d --force-recreate --no-deps`. PHPUnit init
+   must be run as root (as www-data composer cannot write its cache and the init stops).
+
+**Checked live (site A source, site F 5.3 reader).** The CLI created the account, roles, token and code; a second run changed
+nothing and gave the same code. From site F the code decoded, the ping and course lookup succeeded over HTTPS, and three other
+courses were refused (`errorcoursenotfound`). The account holds the REST role at site level, the reader role in the one course,
+is not an administrator, holds none of the export permissions, and the three export switches stayed off.
+
+**Tests.** `tests/local/pairing_code_test.php` (round trip, whitespace, 20 bad codes), `tests/local/source_setup_test.php` (13),
+`tests/prepare_page_test.php`, Behat `prepare_source.feature` (3) and `setup_code.feature` (6).

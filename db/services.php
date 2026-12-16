@@ -59,6 +59,26 @@ $functions = [
         'loginrequired' => true,
     ],
 
+    'block_coursesync_get_course_settings' => [
+        'classname' => 'block_coursesync\\external\\get_course_settings',
+        'methodname' => 'execute',
+        'description' => 'The settings of one course, for copying a whole course.',
+        'type' => 'read',
+        'ajax' => false,
+        'capabilities' => 'block/coursesync:sync',
+        'loginrequired' => true,
+    ],
+
+    'block_coursesync_get_course_file' => [
+        'classname' => 'block_coursesync\\external\\get_course_file',
+        'methodname' => 'execute',
+        'description' => 'Part of a course description file or the course image.',
+        'type' => 'read',
+        'ajax' => false,
+        'capabilities' => 'block/coursesync:sync',
+        'loginrequired' => true,
+    ],
+
     'block_coursesync_get_sections' => [
         'classname' => 'block_coursesync\\external\\get_sections',
         'methodname' => 'execute',
@@ -168,6 +188,8 @@ $services = [
         'functions' => [
             'block_coursesync_ping',
             'block_coursesync_get_course',
+            'block_coursesync_get_course_settings',
+            'block_coursesync_get_course_file',
             'block_coursesync_get_modified_activities',
             'block_coursesync_get_sections',
             'block_coursesync_get_section_file',

@@ -118,7 +118,7 @@ class grade_pull {
         // Written down whatever happened, as a sync is - but not when pulling
         // was never allowed to begin: that is not a pull that happened.
         if (!in_array($result->errorkey, ['errornogradepullpermission', 'errorgradepulloff'], true)) {
-            history::record_grade_pull($blockinstanceid, $courseid, (int) $USER->id, $timestarted, $result);
+            $result->runid = history::record_grade_pull($blockinstanceid, $courseid, (int) $USER->id, $timestarted, $result);
         }
 
         return $result;
@@ -278,7 +278,10 @@ class grade_pull {
             self::note_source_too_old_for_manual_items($result, $record, $token, $client);
         }
 
+        $done = 0;
+
         foreach ($copies as $remotecmid => $cm) {
+            \block_coursesync\local\progress::report($done++, count($copies), (string) $cm->name);
             $localitems = self::local_grade_items($courseid, $cm);
 
             foreach ($remote[$remotecmid] ?? [] as $itemnumber => $remoteitem) {

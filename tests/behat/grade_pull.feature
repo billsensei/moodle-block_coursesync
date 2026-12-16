@@ -153,3 +153,19 @@ Feature: Pulling students' grades from the other site
     And I press "Pull the ticked grades"
     Then I should see "Grades pulled: 1 (1 new, 0 updated)."
     And I should see "1 skipped" in the "#coursesync-student-section-2" "css_element"
+
+  Scenario: With background runs on, a grade pull is queued, run by cron, and its counts shown
+    Given Course Sync grade sharing is switched on
+    And Course Sync grade pulling is switched on
+    And Course Sync background runs are switched on
+    When I am on the "Destination Course" course page logged in as "teacher1"
+    And I follow "Pull Grades"
+    And I press "Pull the ticked grades"
+    Then I should see "Your sync is waiting"
+    And I should see "Pulling grades from the other site"
+
+    When I run all adhoc tasks
+    And I reload the page
+    Then I should see "The pull has finished"
+    And I should see "Essay one"
+    And I should not see "Sam Student"

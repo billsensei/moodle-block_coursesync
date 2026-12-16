@@ -87,6 +87,10 @@ class observer {
 
         $userid = (int) $event->objectid;
 
+        // An automatic sync run as this person cannot go on: stopped, and the administrators told.
+        \block_coursesync\schedule::user_deleted($userid);
+
+        $DB->delete_records('block_coursesync_job', ['userid' => $userid]);
         $DB->delete_records('block_coursesync_run', ['userid' => $userid]);
         $DB->delete_records('block_coursesync_grade', ['userid' => $userid]);
         $DB->delete_records('block_coursesync_attempt', ['userid' => $userid]);

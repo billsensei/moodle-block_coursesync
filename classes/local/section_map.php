@@ -127,6 +127,43 @@ class section_map {
     }
 
     /**
+     * Give a new course's general section the source's name and description.
+     *
+     * A sync leaves the general section alone, because a course has its own. A course made a moment ago to hold a
+     * copy has nothing there to protect.
+     *
+     * @param \stdClass $course the new course
+     * @param array[] $remote what remote_client::get_sections() returned
+     * @param array $source how to reach the source for the files: baseurl, token, courseid and client
+     * @return void
+     */
+    public static function copy_general(\stdClass $course, array $remote, array $source): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/course/lib.php');
+
+        foreach ($remote as $row) {
+            $info = (int) $row['section'] === 0 ? get_fast_modinfo($course->id)->get_section_info(0) : null;
+
+            if (!$info) {
+                continue;
+            }
+
+            $name = \core_text::substr(trim((string) $row['name']), 0, self::MAX_NAME);
+
+            if ($name !== '') {
+                \core_courseformat\formatactions::section($course)->update($info, ['name' => $name]);
+            }
+
+            if ((string) ($row['summary'] ?? '') !== '') {
+                $info = get_fast_modinfo($course->id)->get_section_info(0);
+                self::copy_description($course, ['source' => $source], $info, $row);
+                unset(self::$filesfailed[(int) $course->id]);
+            }
+        }
+    }
+
+    /**
      * Do something that must not pair or make sections, and return what it returns.
      *
      * For rebuilding an activity that is already here, in the section it is
@@ -587,7 +624,7 @@ class section_map {
      * @param array $remote the source's section
      * @return array [text, format]
      */
-    protected static function stored_summary(array $remote): array {
+    public static function stored_summary(array $remote): array {
         $format = (int) $remote['summaryformat'];
 
         $known = [(int) FORMAT_MOODLE, (int) FORMAT_HTML, (int) FORMAT_PLAIN, (int) FORMAT_MARKDOWN];

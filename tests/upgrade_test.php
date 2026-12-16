@@ -58,6 +58,54 @@ final class upgrade_test extends advanced_testcase {
     }
 
     /**
+     * The step that adds the table for background runs makes it, and does so again harmlessly.
+     */
+    public function test_the_job_table_is_made(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('block_coursesync_job');
+        $dbman->drop_table($table);
+        $this->assertFalse($dbman->table_exists($table));
+
+        $this->run_step();
+        $this->assertTrue($dbman->table_exists($table));
+
+        $id = $DB->insert_record('block_coursesync_job', (object) [
+            'blockinstanceid' => 1, 'courseid' => 1, 'userid' => 1, 'timecreated' => 1,
+        ]);
+        $this->run_step();
+
+        $row = $DB->get_record('block_coursesync_job', ['id' => $id], '*', MUST_EXIST);
+        $this->assertSame('queued', $row->status);
+        $this->assertSame('activities', $row->kind);
+    }
+
+    /**
+     * The step that adds the table for automatic syncs makes it, and does so again harmlessly.
+     */
+    public function test_the_schedule_table_is_made(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('block_coursesync_schedule');
+        $dbman->drop_table($table);
+        $this->assertFalse($dbman->table_exists($table));
+
+        $this->run_step();
+        $this->assertTrue($dbman->table_exists($table));
+
+        $id = $DB->insert_record('block_coursesync_schedule', (object) [
+            'blockinstanceid' => 1, 'courseid' => 1, 'userid' => 1, 'timecreated' => 1, 'timemodified' => 1,
+        ]);
+        $this->run_step();
+
+        $row = $DB->get_record('block_coursesync_schedule', ['id' => $id], '*', MUST_EXIST);
+        $this->assertSame('daily', $row->frequency);
+        $this->assertSame('active', $row->status);
+    }
+
+    /**
      * Whatever a test did, leave the tables as the current version has them.
      */
     protected function tearDown(): void {

@@ -46,6 +46,8 @@ The service contains thirteen functions, all read-only:
 | `block_coursesync_get_course` | A course resolved from an id or shortname, with its activity count |
 | `block_coursesync_get_modified_activities` | Activity metadata for changes after a given time: course module id, type, name, ID number, modification time |
 | `block_coursesync_get_sections` | The course's ordinary sections - number, name (empty if nobody named it), visibility, description, the activities in each in order, and the files the description uses - so the destination can put activities in matching sections and match them |
+| `block_coursesync_get_course_settings` | A course's description, format and settings, and the list of files its description and image use, for copying a whole course |
+| `block_coursesync_get_course_file` | Part of one of those files |
 | `block_coursesync_get_section_file` | One chunk of one file used by a section's description, base64 encoded; the course's own `section` file area only |
 | `block_coursesync_get_activity` | Everything needed to rebuild one activity: the common envelope, type-specific settings, and a list of its files |
 | `block_coursesync_get_activity_file` | One chunk of one file belonging to an activity, base64 encoded |
@@ -98,9 +100,17 @@ steps to perform on the source site, and a connection test.
 The source-site steps are also written out in [docs/REMOTE_SETUP.md](docs/REMOTE_SETUP.md),
 for when the person doing that work is not the person using the block.
 
+**The quick way (v1.41.0):** on the source site, an administrator opens *Site administration >
+Plugins > Blocks > Course Sync > Prepare this site as a source* (or runs
+`php blocks/coursesync/cli/prepare_source.php --course=SHORTNAME`), sees what it will change, confirms, and gets one
+**setup code**. Pasting that code at step 1 of the wizard on the destination fills in the address, the token and the
+course in one go. It only ever changes the site where the administrator is signed in, and never switches on the
+sharing of grades, submissions or marks.
+
 Course Sync never changes settings on the other site for you. Granting one site
 that much control over another is a much larger trust decision than a sync
-needs, so those steps are deliberately manual.
+needs, so those steps happen on the source site itself, by an administrator signed in
+there: by hand, or with the quick way above.
 
 ## Capabilities
 

@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use block_coursesync\local\course_settings;
 use core\http_client;
 use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\ResponseInterface;
@@ -300,6 +301,113 @@ class remote_client {
         $outcome = self::call($baseurl, $token, 'block_coursesync_get_section_file', [
             'courseid' => $courseid,
             'sectionid' => $sectionid,
+            'filepath' => $filepath,
+            'filename' => $filename,
+            'offset' => $offset,
+            'length' => $length,
+        ], $client);
+
+        if ($outcome['errorkey'] !== null) {
+            return file_chunk::failure($outcome['errorkey']);
+        }
+
+        return self::chunk_from($outcome['data']);
+    }
+
+    /**
+     * The settings of the remote course, for copying the whole of it.
+     *
+     * Everything is cleaned here except the description and the format's option values, which the caller cleans
+     * against what they are to become.
+     *
+     * @param string $baseurl normalised base URL of the remote site
+     * @param string $token the remote site's web service token
+     * @param int $courseid the resolved remote course id
+     * @param \core\http_client|null $client injected only by tests
+     * @return array ['errorkey' => string|null, 'data' => array|null]
+     */
+    public static function get_course_settings(
+        string $baseurl,
+        string $token,
+        int $courseid,
+        ?http_client $client = null
+    ): array {
+        $outcome = self::call($baseurl, $token, 'block_coursesync_get_course_settings', ['courseid' => $courseid], $client);
+
+        if ($outcome['errorkey'] !== null) {
+            return $outcome;
+        }
+
+        $data = $outcome['data'];
+
+        if (!is_array($data) || !isset($data['summary'], $data['format'])) {
+            return ['errorkey' => 'errorbadresponse', 'data' => null];
+        }
+
+        $settings = [
+            'summary' => (string) $data['summary'],
+            'summaryformat' => clean_param($data['summaryformat'] ?? FORMAT_HTML, PARAM_INT),
+            'format' => clean_param((string) $data['format'], PARAM_PLUGIN),
+            'lang' => clean_param((string) ($data['lang'] ?? ''), PARAM_LANG),
+            'formatoptions' => [],
+            'files' => [],
+        ];
+
+        foreach (course_settings::NUMBERS as $name) {
+            if (isset($data[$name])) {
+                $settings[$name] = clean_param($data[$name], PARAM_INT);
+            }
+        }
+
+        foreach ((array) ($data['formatoptions'] ?? []) as $option) {
+            if (is_array($option) && isset($option['name'], $option['value']) && is_scalar($option['value'])) {
+                $settings['formatoptions'][clean_param((string) $option['name'], PARAM_ALPHANUMEXT)] = (string) $option['value'];
+            }
+        }
+
+        foreach ((array) ($data['files'] ?? []) as $file) {
+            if (is_array($file) && in_array($file['area'] ?? '', course_settings::AREAS, true)) {
+                $settings['files'][] = [
+                    'area' => $file['area'],
+                    'filepath' => clean_param((string) ($file['filepath'] ?? '/'), PARAM_PATH),
+                    'filename' => clean_param((string) ($file['filename'] ?? ''), PARAM_FILE),
+                    'filesize' => clean_param($file['filesize'] ?? 0, PARAM_INT),
+                    'contenthash' => clean_param((string) ($file['contenthash'] ?? ''), PARAM_ALPHANUM),
+                ];
+            }
+        }
+
+        return ['errorkey' => null, 'data' => $settings];
+    }
+
+    /**
+     * Part of one of the remote course's own files.
+     *
+     * @param string $baseurl normalised base URL of the remote site
+     * @param string $token the remote site's web service token
+     * @param int $courseid the resolved remote course id
+     * @param string $area summary or overviewfiles
+     * @param string $filepath
+     * @param string $filename
+     * @param int $offset
+     * @param int $length
+     * @param \core\http_client|null $client injected only by tests
+     * @return file_chunk
+     */
+    public static function get_course_file(
+        string $baseurl,
+        string $token,
+        int $courseid,
+        string $area,
+        string $filepath,
+        string $filename,
+        int $offset,
+        int $length,
+        ?http_client $client = null
+    ): file_chunk {
+        $outcome = self::call($baseurl, $token, 'block_coursesync_get_course_file', [
+            'courseid' => $courseid,
+            'area' => $area,
             'filepath' => $filepath,
             'filename' => $filename,
             'offset' => $offset,

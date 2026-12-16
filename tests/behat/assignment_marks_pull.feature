@@ -127,3 +127,23 @@ Feature: Pulling teachers' marks and feedback from the other site
     And Course Sync marks pulling is switched on
     When I am on the "DEST" "block_coursesync > Marks" page logged in as "teacher1"
     Then I should see "The other site does not share assignment marks"
+
+  Scenario: With background runs on, a marks pull is queued, run by cron, and its counts shown
+    Given Course Sync marks sharing is switched on
+    And Course Sync marks pulling is switched on
+    And Course Sync background runs are switched on
+    And "student1" was marked 80 with "Well argued" in "Essay one" of "SRC"
+    When I am on the "Destination Course" course page logged in as "teacher1"
+    And I follow "Pull Marks and Feedback"
+    And I press "Pull the ticked marks"
+    Then I should see "Your sync is waiting"
+    And I should see "Pulling assignment marks and feedback from the other site"
+
+    # Nothing is here until cron has run it, and the pull page shows the waiting run, not another.
+    When I am on the "DEST" "block_coursesync > Marks" page
+    Then I should see "Your sync is waiting"
+    And "Pull the ticked marks" "button" should not exist
+
+    When I run all adhoc tasks
+    And I am on the "DEST" "block_coursesync > Marks" page
+    Then I should see "Nothing would change"

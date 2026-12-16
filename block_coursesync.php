@@ -165,6 +165,8 @@ class block_coursesync extends block_base {
         \block_coursesync\submission_pull::delete_for_block_instance($this->instance->id);
         \block_coursesync\marks_pull::delete_for_block_instance($this->instance->id);
         \block_coursesync\local\section_map::delete_for_block_instance($this->instance->id);
+        \block_coursesync\job::delete_for_block_instance($this->instance->id);
+        \block_coursesync\schedule::delete_for_block_instance($this->instance->id);
 
         return true;
     }

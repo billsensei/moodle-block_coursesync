@@ -19,6 +19,10 @@ Every entry point the plugin adds, and what guards it.
 | `setup.php` (view) | yes | `block/coursesync:configure` | — | no |
 | `setup.php` (form submissions) | yes | `block/coursesync:configure` | moodleform | yes |
 | `setup.php?test=1` | yes | `block/coursesync:configure` | `require_sesskey()` | yes |
+| `setup.php` (setup code form) | yes | `block/coursesync:configure` | moodleform | yes |
+| `preparesource.php` (the choices, and the plan) | yes (`admin_externalpage_setup`) | `moodle/site:config` | moodleform | no: the plan changes nothing |
+| `preparesource.php?confirm=1` | yes | `moodle/site:config` | `require_sesskey()`, POST | yes |
+| `cli/prepare_source.php` | command line only (`CLI_SCRIPT`) | whoever can run it as the web server's user | — | yes |
 | `preview.php` | yes | `block/coursesync:sync` | — | no |
 | `sync.php` (the list of what could be copied) | yes | `block/coursesync:sync` | — | no |
 | `sync.php?confirm=1` (the chosen activities) | yes | `block/coursesync:sync` | `require_sesskey()` | yes |
@@ -69,6 +73,8 @@ All thirteen check `block/coursesync:sync` in the relevant context and call
 | `block_coursesync_get_course` | the course's context |
 | `block_coursesync_get_modified_activities` | the course's context |
 | `block_coursesync_get_sections` | the course's context |
+| `block_coursesync_get_course_settings` | the course's context |
+| `block_coursesync_get_course_file` | the course's context (the description and image areas only) |
 | `block_coursesync_get_section_file` | the course's context; the section must belong to that course and be an ordinary one, and only the `course`/`section` file area is read |
 | `block_coursesync_get_activity` | the course's context |
 | `block_coursesync_get_activity_file` | the course's context |
@@ -545,6 +551,38 @@ administrator account.
 | In logs | Never logged. `remote_client::redact()` strips anything token-shaped from transport error messages before they reach `debugging()` |
 | In backtraces | Moodle's `format_backtrace()` prints `line N of file: call to Class::method()` with no arguments, so a token passed as a parameter does not appear. The plugin never calls `getTraceAsString()` |
 | In transit | POST body over HTTPS with certificate verification; never in a URL. Unencrypted only with the testing flag above |
+
+## Preparing a source site (v1.41.0)
+
+`classes/local/source_setup.php` does the source-site steps of REMOTE_SETUP.md on the site it runs on. The decisions:
+
+- **Administrator only.** The page is an `admin_externalpage` needing `moodle/site:config`; the change is a POST with
+  `require_sesskey()`, and the plan page that precedes it changes nothing. A test (`prepare_page_test`) checks a manager
+  and a teacher are refused.
+- **One place, never the site.** The reader role (`block/coursesync:sync` + `moodle/course:view`) is assigned in the one
+  course or category chosen; a site-level choice is refused (`errorpreparescope`). Only `webservice/rest:use` is given
+  site-wide. A test checks the account cannot sync in any other course or category.
+- **No sharing.** The three export switches and the `export...` permissions are never touched.
+- **Never an administrator, and never an account that already reaches elsewhere.** An existing site administrator's
+  account is refused, because its token reads every course whatever roles it is given. So is any account that holds a
+  role (other than the REST role, site-wide) or an enrolment outside the chosen course or category (`accountscope`):
+  otherwise a second run for another course would widen the first token, and a teacher's own account would carry their
+  courses into it. What is inside the chosen place does not count, so a re-run for the same place is a no-op. One
+  account for each other site.
+- **The account.** Made with ordinary (`manual`) authentication because a web service refuses `nologin` accounts; a random
+  40-character password that is never shown or kept; the site's no-reply address (or a reserved `.invalid` address) so
+  a reset mail goes nowhere. It holds no role in any course but the chosen one.
+- **The token and the code.** The token is shown on the page that answers the confirmation POST, in a code the page
+  builds, and nowhere else: not in a URL, a redirect, the session or a log. (`generate_token()` notes the new token's
+  id in `$SESSION->webservicenewlycreatedtoken` so core's token page can announce it; `apply()` clears that.) The token
+  itself is kept by Moodle in `external_tokens` as for any token, and can be deleted at *Manage tokens*.
+- **Atomic.** Everything is in one transaction and rolled back if a step fails (checked on a real site: nothing is left
+  behind). It is safe to run again: only what is missing is added.
+- **Reading a code** (`pairing_code::decode()`, the destination wizard). The code is checked with the same rules as the
+  wizard's fields: the address through `remote_url::validate()` (so plain HTTP and private addresses still need their
+  `config.php` flags), the token as 32 hex characters, the course as plain text without control characters. It is read
+  from a password field and never echoed back, a rejected code included. Its check characters are for a pasted code cut
+  short, not protection: the code is a secret, as the token is.
 
 ## Remote content is untrusted
 

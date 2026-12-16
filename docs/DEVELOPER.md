@@ -809,6 +809,14 @@ allocation and extensions.
 The workflow state is released **before** `update_grade()`, which sends the
 gradebook nothing while the state still holds the mark back.
 
+Marks pulled before that fix are found by `marks_pull::unseen_by_gradebook()`, which
+turns a SAME outcome into UPDATE with `markreasongradebook`. All must hold: our record
+owns the grade row, the row still matches `localfingerprint` (nobody changed it), no
+marker comment, the newest attempt, the grade marked, the student's flag released, a
+grade item exists, and the gradebook row is missing or has `finalgrade` null and no
+override (`mark_writer::missing_from_gradebook()`). The write then repeats the same
+mark. A comment-only mark is not covered (`$incoming !== null`).
+
 Tests: `tests/local/mark_fixtures.php` gives marks through `update_grade()` and the
 comments plugin's table. `marks_pull_test` drives the real source functions on the
 same site (as the submissions test does); `external/get_marks_test` covers the
@@ -870,6 +878,22 @@ Tests: `submission_attempts_pull_test`, `marks_attempts_pull_test`,
 real step), the two `*_result_test`s, and the Behat feature
 `assignment_attempts_pull`. Each rule was mutation-checked; the log lists them.
 
+## Preparing a source site and the setup code (v1.41.0)
+
+- `classes/local/source_setup.php`: `validate()`, `plan()` (changes nothing) and `apply()` (idempotent, one transaction) for
+  the source-site steps of REMOTE_SETUP.md. The admin page `preparesource.php` and `cli/prepare_source.php` are thin; keep
+  the logic here. `apply()` never assigns the reader role at site level and never touches the export switches.
+- `classes/local/pairing_code.php`: `encode()` and `decode()` for the one-line code (`cs1.` + base64url JSON + six check
+  characters). `decode()` applies the same rules as the wizard's own fields; a new field in the code means a new prefix
+  (`cs2.`), not a change to `cs1.`.
+- `setup.php` reads the code with `setup_code_form`: `set_url()` first (it discards the token), then `set_token()`, `ping`,
+  `resolve_course`, in that order.
+- Core API traps: Moodle 5.3 removed `user_create_user()` (use `\core\user::create_user()` when it exists); PHPUnit runs
+  each test inside a transaction, so a rollback inside the code under test cannot be observed there (the rollback was
+  checked on a real site; see LEARNFROMME Phase 129).
+- Tests: `tests/local/source_setup_test.php`, `tests/local/pairing_code_test.php`, `tests/prepare_page_test.php`,
+  Behat `prepare_source.feature` and `setup_code.feature`.
+
 ## Security
 
 The full audit is in [SECURITY.md](SECURITY.md). The parts that constrain how you
@@ -903,6 +927,64 @@ write code here:
   this is not a new administrative step for the normal case. Fixed-question
   slots need no capability at all, same reasoning as `qbank_handler` -
   `quiz_add_quiz_question()` enforces nothing itself.
+
+## Copying a whole course
+
+`copycourse.php` and `classes/course_copy.php`. The starting block's connection (URL and token) is reused, so the guard is
+`configure` there plus `moodle/course:create` and `block/coursesync:createcourse` in the category, checked again inside
+`course_copy::create()`. It resolves the source course, reads `get_course_settings` (only a missing function is tolerated;
+any other failure makes no course), calls `create_course()` hidden with `numsections` 0 and `newsitems` 0, enrols the
+creator as `course/edit.php` does, copies the description, course files and the general section, adds a block and its
+connection, and leaves sections and activities to `syncer::run(..., full, updatesections)`. `newsitems` is written
+only after the copy has run clean (`finish_announcements()`), with no event: with it set earlier, mod_forum's observer adds an announcements forum that the sync then matches
+by name and links, so the source's forum is never copied. Settings that travel: `classes/local/course_settings.php`.
+Tests: `tests/course_copy_test.php` (the source is this site, answering through the real external functions), Behat
+`copy_course.feature`.
+
+## Automatic syncs
+
+`classes/schedule.php` (table `block_coursesync_schedule`, one row per block, site setting `allowscheduledsync`) and the
+task `classes/task/run_schedules.php` (every 15 minutes, only queues via `job::queue_scheduled()`). The job carries params
+`['scheduled' => true]`; `job::run_job()` runs `syncer::run(..., $newonly = true)`. In new-only mode `syncer::new_only()`
+drops everything with a copy, a clash or a name match inside the run's lock (so the decision is not stale), puts what it
+left for a person in `sync_result::$waiting`, writes no history row when nothing is new and never moves `set_last_sync`.
+`schedule::problem()` is the guard (account, block, enrolment, sync permission); it is applied when queueing and again in
+`job::refusal()`, which also stops the schedule and tells the administrators. `schedule::after_run()` messages the teacher
+only on a copy, a flag, a changed waiting hash (`lastwaiting`) or a new failure key (`lasterror`). Tests:
+`tests/schedule_test.php` (frozen clock, `redirectMessages`), Behat `automatic_sync.feature`.
+
+## Running in the background
+
+`classes/job.php` and `classes/task/run_job.php`, table `block_coursesync_job`, site setting `runinbackground`
+(off by default). `sync.php`, on the confirmed form post and before any output, queues a job when `job::available()`
+(setting on **and** `tool_task/lastcronstart` within ten minutes) and redirects to `job.php`, which shows queued, running
+(with the progress bar the run writes through `syncer::set_progress()`), done (from the history row, `runid`) or failed
+(`errorkey`). Otherwise it runs in the page.
+
+Rules that matter, each pinned by a test in `tests/job_test.php`:
+
+- **One attempt, and nothing thrown.** `job::run()` catches everything and writes it on the job: the task system retries a
+  task that throws, and a retry would act on the same ticks again (replacing the copy the first attempt just made). The
+  task is also queued with `set_attempts_available(1)`.
+- **Checked at run time**, as the task's user: active account, same user as the job, the block still exists and belongs to
+  the job's course, `block/coursesync:sync` in the course. The ticks themselves are re-checked by the syncer as for any run
+  (including `has_people_data()` before an update).
+- **One waiting or running job per block**, taken under a lock; a running job older than `syncer::LOCK_LIFETIME` is stale
+  and no longer counts. A `job-<id>` lock stops cron and a cancel from acting on the same job together.
+- **No `long_run::begin()`** in the task: its session write-close belongs to web requests.
+- The page builds its message from the stored `runid` and `errorkey`, not stored text, so it is in the reader's language.
+- Tests replace the source with `job::use_client_for_tests($client, $beforerun)` (refused outside PHPUnit); `$beforerun` is
+  how the crash test makes the run throw, since `syncer::run()` catches nearly everything itself.
+
+The `kind` column is `history::KIND_*`: activities, grades, submissions and marks, each with its own capability
+(`job::capability_for()`), checked again when the job runs. The three pull pages queue before any output with
+`job::queue_pull()` and `job::go_to()`: what was ticked is kept as the page sent it (grades alone may queue "no choice" as
+null; an empty choice is never queued) and rebuilt into the pull's map when it runs. A pull the engine refuses at run time
+(switched off, right lost) has no history row, so the job itself ends failed with the engine's error key; otherwise the
+job holds the history row's id and the finish page renders it with `local\pull_counts_table`, the same renderer the
+history page uses. `finish()` clears `params`, which for a pull holds keys that identify students. Progress comes from
+`local\progress`, which the syncer and the three pulls report to and which listens only inside a job. A scheduled run is
+still to come on the same table and task.
 
 ## Testing
 

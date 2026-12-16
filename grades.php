@@ -29,6 +29,8 @@ require_once($CFG->libdir . '/gradelib.php');
 use block_coursesync\connection;
 use block_coursesync\grade_pull;
 use block_coursesync\grade_pull_result;
+use block_coursesync\history;
+use block_coursesync\job;
 use block_coursesync\local\long_run;
 use core\output\html_writer;
 
@@ -70,6 +72,29 @@ $record = connection::get($instanceid);
 $backtocourse = html_writer::link($courseurl, get_string('syncbacktocourse', 'block_coursesync'), [
     'class' => 'btn btn-primary me-2',
 ]);
+
+// A run already waiting or running for this block is shown, rather than another being started: what was ticked
+// here was chosen against a list the other run may be about to change.
+$active = job::active_for($instanceid);
+
+if ($active) {
+    redirect(new moodle_url('/blocks/coursesync/job.php', ['id' => $active->id]));
+}
+
+// In the background, when the site has that on and cron is running. Before any output, so the redirect is clean.
+// Never run here as well once this is chosen. Nothing ticked is not queued: the page tells them so below.
+if ($confirm && connection::is_mapped($record) && job::available()) {
+    require_sesskey();
+    $picked = $picking ? array_values($pick) : null;
+
+    if ($picked !== []) {
+        job::go_to(
+            job::queue_pull(history::KIND_GRADES, $instanceid, $course->id, (int) $USER->id, $picked, [], false),
+            $instanceid,
+            $pageurl
+        );
+    }
+}
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('gradestitle', 'block_coursesync'));

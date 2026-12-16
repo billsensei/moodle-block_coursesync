@@ -178,9 +178,10 @@ Per teacher, in order:
 4. The site-wide pull switches you want are ticked.
 5. The teacher turns **Edit mode** on, then **Add a block > Course Sync**.
 6. If they hold the connector role, the block shows **Set up the connection**.
-   They need the other site's address, a token, and the course to copy from, which
-   whoever runs the other site gives them (see the
-   [teacher guide](TEACHER_GUIDE.md#before-you-start)).
+   Whoever runs the other site can give them one **setup code** (made by *Prepare
+   this site as a source* on that site), which they paste at the first step. Without
+   it they need the other site's address, a token, and the course to copy from (see
+   the [teacher guide](TEACHER_GUIDE.md#before-you-start)).
    If they do not hold it, the block says *A manager has to set up the connection*
    and a manager does it from the same block.
 

@@ -187,6 +187,50 @@ class mark_writer {
     }
 
     /**
+     * Is a mark this plugin wrote released in the assignment but missing from the gradebook?
+     *
+     * Versions 1.22.0 to 1.37.1 saved the grade while the marking workflow still
+     * held it back, so the gradebook was sent nothing, and released it afterwards.
+     * Only a mark that is released, marked, and has no gradebook grade at all
+     * counts: a grade there that a teacher or a grade sync put in is left alone.
+     *
+     * @param \stdClass $course
+     * @param int $assignid
+     * @param int $userid
+     * @param \stdClass $grade the assign_grades row here
+     * @return bool
+     */
+    public static function missing_from_gradebook(\stdClass $course, int $assignid, int $userid, \stdClass $grade): bool {
+        global $DB;
+
+        if (!marks::is_marked($grade)) {
+            return false;
+        }
+
+        $state = $DB->get_field('assign_user_flags', 'workflowstate', ['assignment' => $assignid, 'userid' => $userid]);
+
+        if ($state !== marks::STATE_RELEASED) {
+            return false;
+        }
+
+        $itemid = $DB->get_field('grade_items', 'id', [
+            'courseid' => $course->id,
+            'itemtype' => 'mod',
+            'itemmodule' => 'assign',
+            'iteminstance' => $assignid,
+            'itemnumber' => 0,
+        ]);
+
+        if (!$itemid) {
+            return false;
+        }
+
+        $row = $DB->get_record('grade_grades', ['itemid' => $itemid, 'userid' => $userid], 'id, finalgrade, overridden');
+
+        return !$row || ($row->finalgrade === null && (int) $row->overridden === 0);
+    }
+
+    /**
      * Is the student's gradebook grade for an assignment locked?
      *
      * @param \stdClass $course

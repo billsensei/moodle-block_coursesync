@@ -129,7 +129,7 @@ class marks_pull {
         // Written down whatever happened - but not when pulling was never
         // allowed to begin: that is not a pull that happened.
         if (!in_array($result->errorkey, self::NOT_ALLOWED, true)) {
-            history::record_grade_pull(
+            $result->runid = history::record_grade_pull(
                 $blockinstanceid,
                 $courseid,
                 (int) $USER->id,
@@ -301,7 +301,10 @@ class marks_pull {
             'chosen' => $chosen,
         ];
 
+        $done = 0;
+
         foreach ($copies as $remotecmid => $cm) {
+            \block_coursesync\local\progress::report($done++, count($copies), (string) $cm->name);
             $item = $remote[$remotecmid] ?? null;
             $reason = self::assignment_problem($cm, $item);
 
@@ -404,7 +407,7 @@ class marks_pull {
 
         $assignid = (int) $cm->instance;
         $context = \context_module::instance($cm->id);
-        $assign = $DB->get_record('assign', ['id' => $assignid], 'id, grade', MUST_EXIST);
+        $assign = $DB->get_record('assign', ['id' => $assignid], 'id, grade, markingworkflow', MUST_EXIST);
         $incoming = $mark->grade === null ? null : marks::convert($mark->grade, $item->grademax, (float) $assign->grade);
         $number = (int) $mark->attemptnumber;
         $local = $each
@@ -457,6 +460,14 @@ class marks_pull {
         $mine = $run->markledgers[(int) $student->id] ?? [];
         $ledger = $each ? ($each->ledgers[$number] ?? false) : reset($mine);
         [$outcome, $reason] = self::classify($mark, $incoming, $ledger, $local, $context, $assignid);
+        $isnewest = !$each || $each->newest === null || $number >= $each->newest;
+
+        $candidate = $outcome === grade_pull_result::SAME && $assign->markingworkflow && $isnewest && $incoming !== null;
+
+        if ($candidate && self::unseen_by_gradebook($run, $assignid, $student, $ledger, $local, $context)) {
+            [$outcome, $reason] = [grade_pull_result::UPDATE, 'markreasongradebook'];
+        }
+
         $entry->outcome = $outcome;
         $entry->reason = $reason;
 
@@ -485,7 +496,6 @@ class marks_pull {
         }
 
         $run->budget -= $bytes;
-        $isnewest = !$each || $each->newest === null || $number >= $each->newest;
         $released = $isnewest && $incoming !== null
             && mark_writer::releasable_override($run->course, $assignid, (int) $student->id) !== null;
 
@@ -686,6 +696,34 @@ class marks_pull {
         return $here === $ledger->localfingerprint && !marks::has_marker_comment((int) $local->id)
             ? [grade_pull_result::UPDATE, null]
             : [grade_pull_result::CONFLICT, 'markreasonchanged'];
+    }
+
+    /**
+     * Did an earlier pull leave this mark out of the gradebook, with nothing touched since?
+     *
+     * Only then is writing the same mark again safe: it is exactly what is
+     * here, and what it was before the bug that kept it out of the gradebook.
+     *
+     * @param \stdClass $run what the whole pull shares
+     * @param int $assignid
+     * @param \stdClass $student
+     * @param \stdClass|false $ledger the record of an earlier pull
+     * @param \stdClass|null $local the grade row here
+     * @param \context_module $context
+     * @return bool
+     */
+    protected static function unseen_by_gradebook(
+        \stdClass $run,
+        int $assignid,
+        \stdClass $student,
+        $ledger,
+        ?\stdClass $local,
+        \context_module $context
+    ): bool {
+        return $ledger && $local && (int) $ledger->gradeid === (int) $local->id
+            && mark_writer::fingerprint_here($context, $local, $assignid) === $ledger->localfingerprint
+            && !marks::has_marker_comment((int) $local->id)
+            && mark_writer::missing_from_gradebook($run->course, $assignid, (int) $student->id, $local);
     }
 
     /**

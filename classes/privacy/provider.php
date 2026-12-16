@@ -70,6 +70,8 @@ class provider implements
     /** @var string[] Every table that holds something about a person, deleted for them together. */
     protected const TABLES = [
         'block_coursesync_run',
+        'block_coursesync_job',
+        'block_coursesync_schedule',
         'block_coursesync_grade',
         'block_coursesync_attempt',
         'block_coursesync_submission',
@@ -108,6 +110,31 @@ class provider implements
             'since' => 'privacy:metadata:run:since',
             'lastsyncmoved' => 'privacy:metadata:run:lastsyncmoved',
         ], 'privacy:metadata:run');
+
+        $collection->add_database_table('block_coursesync_job', [
+            'userid' => 'privacy:metadata:job:userid',
+            'kind' => 'privacy:metadata:job:kind',
+            'status' => 'privacy:metadata:job:status',
+            'params' => 'privacy:metadata:job:params',
+            'progressdone' => 'privacy:metadata:job:progressdone',
+            'progresstotal' => 'privacy:metadata:job:progresstotal',
+            'progressname' => 'privacy:metadata:job:progressname',
+            'runid' => 'privacy:metadata:job:runid',
+            'errorkey' => 'privacy:metadata:job:errorkey',
+            'timecreated' => 'privacy:metadata:job:timecreated',
+            'timestarted' => 'privacy:metadata:job:timestarted',
+            'timefinished' => 'privacy:metadata:job:timefinished',
+        ], 'privacy:metadata:job');
+
+        $collection->add_database_table('block_coursesync_schedule', [
+            'userid' => 'privacy:metadata:schedule:userid',
+            'frequency' => 'privacy:metadata:schedule:frequency',
+            'status' => 'privacy:metadata:schedule:status',
+            'stopreason' => 'privacy:metadata:schedule:stopreason',
+            'lastrun' => 'privacy:metadata:schedule:lastrun',
+            'timecreated' => 'privacy:metadata:schedule:timecreated',
+            'timemodified' => 'privacy:metadata:schedule:timemodified',
+        ], 'privacy:metadata:schedule');
 
         $collection->add_database_table('block_coursesync_grade', [
             'userid' => 'privacy:metadata:grade:userid',
@@ -207,6 +234,13 @@ class provider implements
             'userid' => $userid,
         ]);
 
+        foreach (['block_coursesync_job', 'block_coursesync_schedule'] as $table) {
+            $contextlist->add_from_sql(str_replace('block_coursesync_run', $table, $sql), [
+                'contextlevel' => CONTEXT_BLOCK,
+                'userid' => $userid,
+            ]);
+        }
+
         foreach (self::PULLED as $table) {
             $sql = "SELECT ctx.id
                       FROM {{$table}} t
@@ -245,6 +279,18 @@ class provider implements
             ['blockinstanceid' => $context->instanceid]
         );
 
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT j.userid FROM {block_coursesync_job} j WHERE j.blockinstanceid = :blockinstanceid",
+            ['blockinstanceid' => $context->instanceid]
+        );
+
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT s.userid FROM {block_coursesync_schedule} s WHERE s.blockinstanceid = :blockinstanceid AND s.userid <> 0",
+            ['blockinstanceid' => $context->instanceid]
+        );
+
         foreach (self::PULLED as $table) {
             $userlist->add_from_sql(
                 'userid',
@@ -274,6 +320,9 @@ class provider implements
             self::export_pulled_attempts($context, (int) $user->id);
             self::export_pulled_submissions($context, (int) $user->id);
             self::export_pulled_marks($context, (int) $user->id);
+
+            self::export_jobs($context, (int) $user->id);
+            self::export_schedule($context, (int) $user->id);
 
             $runs = $DB->get_records('block_coursesync_run', [
                 'blockinstanceid' => $context->instanceid,
@@ -310,6 +359,87 @@ class provider implements
                 (object) ['runs' => $data]
             );
         }
+    }
+
+    /**
+     * Export the automatic sync a person switched on, from one block.
+     *
+     * @param \context_block $context
+     * @param int $userid
+     * @return void
+     */
+    protected static function export_schedule(\context_block $context, int $userid): void {
+        global $DB;
+
+        $rows = $DB->get_records('block_coursesync_schedule', [
+            'blockinstanceid' => $context->instanceid,
+            'userid' => $userid,
+        ]);
+
+        if (!$rows) {
+            return;
+        }
+
+        $data = [];
+
+        foreach ($rows as $row) {
+            $data[] = [
+                'frequency' => $row->frequency,
+                'status' => $row->status,
+                'stopreason' => $row->stopreason,
+                'lastrun' => transform::datetime($row->lastrun),
+                'timecreated' => transform::datetime($row->timecreated),
+                'timemodified' => transform::datetime($row->timemodified),
+            ];
+        }
+
+        writer::with_context($context)->export_data(
+            [get_string('privacy:path:schedule', 'block_coursesync')],
+            (object) ['schedules' => $data]
+        );
+    }
+
+    /**
+     * Export the background runs a person asked for, from one block.
+     *
+     * @param \context_block $context
+     * @param int $userid
+     * @return void
+     */
+    protected static function export_jobs(\context_block $context, int $userid): void {
+        global $DB;
+
+        $jobs = $DB->get_records('block_coursesync_job', [
+            'blockinstanceid' => $context->instanceid,
+            'userid' => $userid,
+        ], 'timecreated ASC, id ASC');
+
+        if (!$jobs) {
+            return;
+        }
+
+        $data = [];
+
+        foreach ($jobs as $job) {
+            $data[] = [
+                'kind' => $job->kind,
+                'status' => $job->status,
+                'params' => json_decode((string) $job->params, true) ?: [],
+                'progressdone' => $job->progressdone,
+                'progresstotal' => $job->progresstotal,
+                'progressname' => $job->progressname,
+                'runid' => $job->runid,
+                'errorkey' => $job->errorkey,
+                'timecreated' => transform::datetime($job->timecreated),
+                'timestarted' => transform::datetime($job->timestarted),
+                'timefinished' => transform::datetime($job->timefinished),
+            ];
+        }
+
+        writer::with_context($context)->export_data(
+            [get_string('privacy:path:jobs', 'block_coursesync')],
+            (object) ['jobs' => $data]
+        );
     }
 
     /**
@@ -507,6 +637,8 @@ class provider implements
         }
 
         $DB->delete_records('block_coursesync_run', ['blockinstanceid' => $context->instanceid]);
+        $DB->delete_records('block_coursesync_job', ['blockinstanceid' => $context->instanceid]);
+        $DB->delete_records('block_coursesync_schedule', ['blockinstanceid' => $context->instanceid]);
         $DB->delete_records('block_coursesync_grade', ['blockinstanceid' => $context->instanceid]);
         $DB->delete_records('block_coursesync_attempt', ['blockinstanceid' => $context->instanceid]);
         $DB->delete_records('block_coursesync_submission', ['blockinstanceid' => $context->instanceid]);

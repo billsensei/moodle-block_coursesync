@@ -857,4 +857,25 @@ final class marks_attempts_pull_test extends advanced_testcase {
         $this->assertEquals(80, $this->gradebook_here());
         $this->assertSame([0 => 'same', 1 => 'add', 2 => 'same'], $this->outcomes($this->preview_all()));
     }
+
+    /**
+     * With every attempt pulled, only the newest attempt's mark is a gap in the gradebook: the
+     * earlier ones are history and the gradebook was never about them.
+     */
+    public function test_only_the_newest_attempt_is_put_in_the_gradebook(): void {
+        global $DB;
+
+        $DB->set_field('assign', 'markingworkflow', 1, ['id' => $this->here->id]);
+        $this->three_goes();
+        $this->pull_work();
+        $this->pull_all();
+        $this->assertEquals(80, $this->gradebook_here());
+        $DB->delete_records('grade_grades', ['userid' => $this->sam->id]);
+
+        $result = $this->pull_all();
+
+        $this->assertSame([0 => 'same', 1 => 'same', 2 => 'update:markreasongradebook'], $this->outcomes($result));
+        $this->assertEquals(80, $this->gradebook_here());
+        $this->assertSame([0 => 'same', 1 => 'same', 2 => 'same'], $this->outcomes($this->pull_all()));
+    }
 }
