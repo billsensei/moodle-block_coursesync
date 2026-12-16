@@ -6230,3 +6230,14 @@ elsewhere breaks (checked: every in-page and cross-file anchor in the three file
 each phase. NOT done: refreshing the walkthrough PDFs in `~/cs-pro/walkthroughs` - that needs the demo sites driven by Playwright
 and is a separate job; they still describe v1.36.
 
+## Phase 133 - The sync account could be reached by password reset (v1.43.1-beta, build 2026121604), 2026-12-16
+
+Found by the security audit of v1.41-1.43 (read in Moodle's `core_login_process_password_reset()`): the account made by *Prepare this
+site as a source* took the site's no-reply address as its e-mail, and the code comment said "a reset goes nowhere", true only if
+nobody reads that mailbox. The forgot-password form finds users by username, and the default username is in the docs. Fix: always
+`noreply@example.invalid`; the test now sets a "real" no-reply address and requires the account to still end in `.invalid`.
+Same release: `#[CoversNothing]` on `prepare_page_test`, which the plain `phpcs --standard=moodle` run did not report but
+`moodle-plugin-ci phpcs --max-warnings 0` does (use the latter before a push). Lesson: a comment that states a security property
+("goes nowhere") needs a test that pins it, and a privacy audit finding in the same sweep (two undeclared schedule columns) was left
+alone on purpose.
+

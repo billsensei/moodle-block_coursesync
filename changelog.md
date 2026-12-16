@@ -8,6 +8,18 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
+## v1.43.1-beta (build 2026121604, 2026-12-16)
+
+### Fixed
+
+- **The sync account's e-mail address is always an address that cannot receive mail** (`noreply@example.invalid`). It used to be
+  the site's no-reply address, and Moodle's forgot-password form finds an account by username (`coursesyncservice` is in the docs)
+  and mails the reset link to the account's address. Where the no-reply address reaches a mailbox someone reads, they could have
+  set the account's password and signed in as it. The account holds no role outside the course or category chosen, and is never
+  an administrator, but could read that place through the site. Accounts made by v1.41.0 to v1.43.0 keep the address they were
+  made with: change it by hand on the account (those versions were not released).
+- The privacy-page test class now says it covers no class, as the plugin's code-style check requires.
+
 ## v1.43.0-beta (build 2026121603, 2026-12-16)
 
 ### Added

@@ -570,8 +570,9 @@ administrator account.
   courses into it. What is inside the chosen place does not count, so a re-run for the same place is a no-op. One
   account for each other site.
 - **The account.** Made with ordinary (`manual`) authentication because a web service refuses `nologin` accounts; a random
-  40-character password that is never shown or kept; the site's no-reply address (or a reserved `.invalid` address) so
-  a reset mail goes nowhere. It holds no role in any course but the chosen one.
+  40-character password that is never shown or kept; a reserved `noreply@example.invalid` address, always (v1.43.1;
+  before that the site's no-reply address was used, and a reset requested by the documented username would have been mailed
+  there). A reset mail goes nowhere. It holds no role in any course but the chosen one.
 - **The token and the code.** The token is shown on the page that answers the confirmation POST, in a code the page
   builds, and nowhere else: not in a URL, a redirect, the session or a log. (`generate_token()` notes the new token's
   id in `$SESSION->webservicenewlycreatedtoken` so core's token page can announce it; `apply()` clears that.) The token

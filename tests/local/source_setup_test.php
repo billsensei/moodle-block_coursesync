@@ -488,18 +488,27 @@ final class source_setup_test extends advanced_testcase {
     }
 
     /**
-     * A site that never set its no-reply address still gets a valid, unreachable address for the account.
+     * The account's address can never receive mail, whatever the site's no-reply address is, so a password reset for the
+     * account (found by its documented username) cannot be read by anyone.
      */
-    public function test_account_email_without_noreply_setting(): void {
+    public function test_account_email_is_unreachable(): void {
         global $DB;
 
-        unset_config('noreplyaddress');
-        $course = $this->getDataGenerator()->create_course();
+        foreach ([null, 'noreply@real-mailbox.example.edu'] as $noreply) {
+            if ($noreply === null) {
+                unset_config('noreplyaddress');
+            } else {
+                set_config('noreplyaddress', $noreply);
+            }
 
-        source_setup::apply($this->course_options($course->id));
+            $DB->delete_records('user', ['username' => 'coursesyncservice']);
+            $course = $this->getDataGenerator()->create_course();
+            source_setup::apply($this->course_options($course->id));
 
-        $email = $DB->get_field('user', 'email', ['username' => 'coursesyncservice']);
-        $this->assertNotEmpty($email);
-        $this->assertTrue(validate_email($email));
+            $email = $DB->get_field('user', 'email', ['username' => 'coursesyncservice']);
+            $this->assertTrue(validate_email($email));
+            $this->assertStringEndsWith('.invalid', $email);
+            $this->assertStringNotContainsString('real-mailbox', $email);
+        }
     }
 }

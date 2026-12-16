@@ -17,6 +17,7 @@
 namespace block_coursesync;
 
 use advanced_testcase;
+use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
  * Tests for who can reach the "Prepare this site as a source" page.
@@ -25,6 +26,7 @@ use advanced_testcase;
  * @copyright  2026 Bill White
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversNothing]
 final class prepare_page_test extends advanced_testcase {
     /**
      * The page is in the admin tree, and only someone who may change site configuration can open it.

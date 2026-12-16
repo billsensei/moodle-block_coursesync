@@ -525,17 +525,16 @@ final class source_setup {
     }
 
     /**
-     * The e-mail address for the account: the site's no-reply address, or - on a site that never set one - a reserved
-     * address that cannot receive anything. Either way a password reset goes nowhere.
+     * The e-mail address for the account: always a reserved address that cannot receive anything (RFC 2606).
+     *
+     * Not the site's no-reply address: the forgot-password form finds an account by its username, which is documented, and
+     * mails the reset link to the account's address. If that were a mailbox someone reads, they could set the password and
+     * sign in as the account. Nothing needs this account to receive mail.
      *
      * @return string
      */
     private static function account_email(): string {
-        global $CFG;
-
-        $address = trim((string) ($CFG->noreplyaddress ?? ''));
-
-        return validate_email($address) ? $address : 'noreply@example.invalid';
+        return 'noreply@example.invalid';
     }
 
     /**
