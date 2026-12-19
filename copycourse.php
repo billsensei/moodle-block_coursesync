@@ -120,6 +120,8 @@ if ($categories && $mapped) {
 
             if ($run->is_clean()) {
                 course_copy::finish_announcements($result->courseid, $result->newsitems);
+            } else if ($result->newsitems > 0) {
+                \core\notification::warning(get_string('copycoursenewsitems', 'block_coursesync'));
             }
 
             redirect(new moodle_url('/blocks/coursesync/history.php', [

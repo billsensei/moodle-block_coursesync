@@ -77,6 +77,7 @@ class course_copy {
      * @param string $fullname empty to use the source's
      * @param string $shortname empty to use the source's
      * @param http_client|null $client injected only by tests
+     * @param callable|null $aftercreate called with the new course once it exists; injected only by tests
      * @return course_copy_result
      */
     public static function create(
@@ -86,7 +87,8 @@ class course_copy {
         int $categoryid,
         string $fullname = '',
         string $shortname = '',
-        ?http_client $client = null
+        ?http_client $client = null,
+        ?callable $aftercreate = null
     ): course_copy_result {
         global $DB, $CFG;
 
@@ -153,25 +155,49 @@ class course_copy {
             $lock->release();
         }
 
-        self::enrol_creator($course);
+        // From here a course exists. If anything below throws it is deleted again, so a retry is not met by
+        // "short name taken" and nobody has to remove a half-made course by hand.
+        try {
+            self::enrol_creator($course);
 
-        $sections = remote_client::get_sections($record->remoteurl, $token, $source->id, $client);
-        $reach = ['baseurl' => $record->remoteurl, 'token' => $token, 'courseid' => $source->id, 'client' => $client];
+            if ($aftercreate !== null) {
+                $aftercreate($course);
+            }
 
-        if ($settings !== null) {
-            self::apply_settings($course, $settings, $reach, $notes);
+            $sections = remote_client::get_sections($record->remoteurl, $token, $source->id, $client);
+            $reach = ['baseurl' => $record->remoteurl, 'token' => $token, 'courseid' => $source->id, 'client' => $client];
+
+            if ($settings !== null) {
+                self::apply_settings($course, $settings, $reach, $notes);
+            }
+
+            if ($sections !== null) {
+                section_map::copy_general($course, $sections, $reach);
+            } else {
+                // The sync of the new block makes the sections; the person is told why the general one is not copied.
+                $notes[] = 'copycoursenosections';
+            }
+
+            $newblock = self::add_block($course);
+
+            connection::set_url($newblock, (int) $course->id, $record->remoteurl);
+            connection::set_token($newblock, $token);
+            connection::record_success($newblock, (string) $record->remotesitename, (string) $record->remoterelease);
+            connection::set_remote_course($newblock, $courseref, $source);
+        } catch (\Throwable $e) {
+            debugging('Copying a course failed and the new course was removed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+
+            try {
+                delete_course($course, false);
+            } catch (\Throwable $deletefailed) {
+                debugging(
+                    'The half-made course ' . $course->id . ' could not be removed: ' . $deletefailed->getMessage(),
+                    DEBUG_DEVELOPER
+                );
+            }
+
+            return course_copy_result::failure('errorcopyfailed');
         }
-
-        if ($sections !== null) {
-            section_map::copy_general($course, $sections, $reach);
-        }
-
-        $newblock = self::add_block($course);
-
-        connection::set_url($newblock, (int) $course->id, $record->remoteurl);
-        connection::set_token($newblock, $token);
-        connection::record_success($newblock, (string) $record->remotesitename, (string) $record->remoterelease);
-        connection::set_remote_course($newblock, $courseref, $source);
 
         $newsitems = max(0, min(10, $settings['newsitems'] ?? 0));
 

@@ -16,6 +16,7 @@
 
 namespace block_coursesync\external;
 
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
@@ -98,14 +99,8 @@ class get_section_file extends external_api {
 
         $length = min($length, get_activity_file::MAX_CHUNK);
 
-        $course = $DB->get_record('course', ['id' => $courseid]);
-
-        if (!$course) {
-            throw new \moodle_exception('errorcoursenotfound', 'block_coursesync');
-        }
-
+        $course = sync_access::course($courseid);
         $context = \context_course::instance($course->id);
-        require_capability('block/coursesync:sync', $context);
         self::validate_context($context);
 
         // The section has to belong to this course and be an ordinary one: a

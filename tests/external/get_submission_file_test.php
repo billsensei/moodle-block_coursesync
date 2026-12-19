@@ -185,7 +185,9 @@ final class get_submission_file_test extends advanced_testcase {
         $this->assertSame(19, $this->read()['filesize']);
 
         assign_capability('block/coursesync:sync', CAP_PREVENT, $roleid, $coursecontext->id, true);
-        $this->expectException(\required_capability_exception::class);
+        // Reported as an activity that does not exist, so it cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('erroractivitynotfound', 'block_coursesync'));
         $this->read();
     }
 

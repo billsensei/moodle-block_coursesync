@@ -16,6 +16,7 @@
 
 namespace block_coursesync\external;
 
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\util as external_util;
 use core_external\external_function_parameters;
@@ -73,16 +74,11 @@ class get_modified_activities extends external_api {
             throw new \invalid_parameter_exception('since must not be negative');
         }
 
-        $course = $DB->get_record('course', ['id' => $courseid]);
-
-        if (!$course) {
-            throw new \moodle_exception('errorcoursenotfound', 'block_coursesync');
-        }
-
         // Our own permission first, so a misconfigured sync account gets a
-        // message about the sync permission rather than about enrolment.
+        // message about the sync permission rather than about enrolment. A
+        // course it may not sync is reported as one that does not exist.
+        $course = sync_access::course($courseid);
         $context = \context_course::instance($course->id);
-        require_capability('block/coursesync:sync', $context);
 
         // The require_login() inside validate_context() is why the sync account
         // also needs moodle/course:view: it is not enrolled in the source course.

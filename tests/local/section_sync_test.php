@@ -595,7 +595,9 @@ final class section_sync_test extends advanced_testcase {
     public function test_listing_sections_needs_the_sync_permission(): void {
         $this->setUser($this->getDataGenerator()->create_user());
 
-        $this->expectException(\required_capability_exception::class);
+        // Reported as one that does not exist, so ids cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorcoursenotfound', 'block_coursesync'));
         get_sections::execute((int) $this->source->id);
     }
 

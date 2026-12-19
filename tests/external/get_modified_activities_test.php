@@ -248,7 +248,9 @@ final class get_modified_activities_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
 
-        $this->expectException(\required_capability_exception::class);
+        // Reported as a course that does not exist, so it cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorcoursenotfound', 'block_coursesync'));
         get_modified_activities::execute($course->id, 0);
     }
 

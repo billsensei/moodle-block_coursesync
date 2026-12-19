@@ -357,24 +357,18 @@ class marks {
      * every caller the same answer and nothing about its courses.
      *
      * @param int $courseid
+     * @param string $notfound the error string for a course that is missing or that the account may not sync
      * @return \stdClass the course
      * @throws \moodle_exception
      */
-    public static function require_export(int $courseid): \stdClass {
-        global $DB;
-
+    public static function require_export(int $courseid, string $notfound = 'errorcoursenotfound'): \stdClass {
         if (!get_config('block_coursesync', 'allowmarksexport')) {
             throw new \moodle_exception('errormarksexportdisabled', 'block_coursesync');
         }
 
-        $course = $DB->get_record('course', ['id' => $courseid]);
-
-        if (!$course) {
-            throw new \moodle_exception('errorcoursenotfound', 'block_coursesync');
-        }
-
+        // A course the account may not sync is reported as one that does not exist.
+        $course = sync_access::course($courseid, $notfound);
         $context = \context_course::instance($course->id);
-        require_capability('block/coursesync:sync', $context);
         require_capability('block/coursesync:exportmarks', $context);
 
         return $course;

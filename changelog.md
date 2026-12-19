@@ -8,6 +8,24 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
+## Unreleased (after v1.43.1-beta)
+
+### Fixed
+
+- **A course or activity the sync account may not sync is reported as one that does not exist** by every source-site function, not
+  only `block_coursesync_get_course` and `block_coursesync_get_course_settings`. Before, a token limited to one course or
+  category got "not found" for an id that does not exist but a permission error for one that does, so it could be used to find
+  which course and activity ids exist elsewhere on the site. The export permissions (grades, submissions, marks) are still named
+  in their errors once the account holds the sync permission in that course.
+
+- **A copy of a whole course that fails part-way no longer leaves a half-made course.** Anything that went wrong after the new course
+  was created (its settings, description files, general section or block) now removes the course again and says so, so the same short
+  name can be tried again. Two quiet gaps now say something: a source that gives no sections, and an unclean first sync that left the
+  source's announcements setting unapplied (shown when the copy runs on the page; a queued copy shows it in the sync history).
+- Tests: the capability test now checks every capability in `db/access.php` for its language string, and two new tests cover the
+  copy cleanup and the missing-sections note. No change to what the plugin does apart from the items above.
+- Docs: `@param` added to the `require_export()` docblocks (`moodle-plugin-ci phpdoc` passes).
+
 ## v1.43.1-beta (build 2026121604, 2026-12-16)
 
 ### Fixed

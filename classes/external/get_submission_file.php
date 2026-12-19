@@ -136,7 +136,7 @@ class get_submission_file extends external_api {
             throw new \moodle_exception('erroractivitynotfound', 'block_coursesync');
         }
 
-        $course = submissions::require_export((int) $cm->course);
+        $course = submissions::require_export((int) $cm->course, 'erroractivitynotfound');
         self::validate_context(\context_course::instance($course->id));
 
         if ($named) {

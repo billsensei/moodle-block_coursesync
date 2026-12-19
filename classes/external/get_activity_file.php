@@ -17,6 +17,7 @@
 namespace block_coursesync\external;
 
 use block_coursesync\local\handler\handler_registry;
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
@@ -88,8 +89,6 @@ class get_activity_file extends external_api {
         int $length = self::MAX_CHUNK,
         string $component = ''
     ): array {
-        global $DB;
-
         [
             'cmid' => $cmid,
             'filearea' => $filearea,
@@ -116,18 +115,15 @@ class get_activity_file extends external_api {
 
         $length = min($length, self::MAX_CHUNK);
 
-        $cm = $DB->get_record('course_modules', ['id' => $cmid]);
-
-        if (!$cm || $cm->deletioninprogress) {
-            throw new \moodle_exception('erroractivitynotfound', 'block_coursesync');
-        }
+        // An activity in a course the account may not sync is reported as one
+        // that does not exist.
+        $cm = sync_access::activity($cmid);
 
         // The course is what is validated, matching block_coursesync_get_activity;
         // see the note there on why it is not the activity. What keeps this from
         // being a way to read any file of any activity is the check further down
         // that the area asked for is one the handler declared.
         $coursecontext = \context_course::instance($cm->course);
-        require_capability('block/coursesync:sync', $coursecontext);
         self::validate_context($coursecontext);
 
         $context = \context_module::instance($cm->id);

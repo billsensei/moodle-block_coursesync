@@ -184,7 +184,8 @@ final class get_activity_test extends advanced_testcase {
         $this->getDataGenerator()->enrol_user($student->id, $course->id, 'student');
         $this->setUser($student);
 
-        $this->expectException(\required_capability_exception::class);
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('erroractivitynotfound', 'block_coursesync'));
 
         get_activity::execute($page->cmid);
     }
@@ -233,7 +234,9 @@ final class get_activity_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
 
-        $this->expectException(\required_capability_exception::class);
+        // Reported as an activity that does not exist, so it cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('erroractivitynotfound', 'block_coursesync'));
         get_activity::execute($page->cmid);
     }
 

@@ -17,6 +17,7 @@
 namespace block_coursesync\external;
 
 use block_coursesync\local\handler\handler_registry;
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
@@ -59,11 +60,9 @@ class get_activity extends external_api {
 
         ['cmid' => $cmid] = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid]);
 
-        $cm = $DB->get_record('course_modules', ['id' => $cmid]);
-
-        if (!$cm || $cm->deletioninprogress) {
-            throw new \moodle_exception('erroractivitynotfound', 'block_coursesync');
-        }
+        // An activity in a course the account may not sync is reported as one
+        // that does not exist.
+        $cm = sync_access::activity($cmid);
 
         // Our own permission first, so a misconfigured sync account is told
         // about the sync permission rather than about enrolment.
@@ -84,7 +83,6 @@ class get_activity extends external_api {
         // payload carries its visibility, and the copy is hidden here too.
         $context = \context_module::instance($cm->id);
         $coursecontext = \context_course::instance($cm->course);
-        require_capability('block/coursesync:sync', $coursecontext);
         self::validate_context($coursecontext);
 
         $modinfo = get_fast_modinfo($cm->course);

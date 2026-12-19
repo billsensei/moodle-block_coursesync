@@ -16,6 +16,7 @@
 
 namespace block_coursesync\external;
 
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
@@ -55,21 +56,12 @@ class get_sections extends external_api {
      * @return array
      */
     public static function execute(int $courseid): array {
-        global $DB;
-
         ['courseid' => $courseid] = self::validate_parameters(self::execute_parameters(), [
             'courseid' => $courseid,
         ]);
 
-        $course = $DB->get_record('course', ['id' => $courseid]);
-
-        if (!$course) {
-            throw new \moodle_exception('errorcoursenotfound', 'block_coursesync');
-        }
-
-        // Our own permission first, as in the other read functions.
+        $course = sync_access::course($courseid);
         $context = \context_course::instance($course->id);
-        require_capability('block/coursesync:sync', $context);
         self::validate_context($context);
 
         $sections = [];

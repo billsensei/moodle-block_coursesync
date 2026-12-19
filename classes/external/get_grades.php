@@ -16,6 +16,7 @@
 
 namespace block_coursesync\external;
 
+use block_coursesync\local\sync_access;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
@@ -114,16 +115,10 @@ class get_grades extends external_api {
             throw new \invalid_parameter_exception('At most ' . self::MAX_CMIDS . ' activities per request.');
         }
 
-        $course = $DB->get_record('course', ['id' => $courseid]);
-
-        if (!$course) {
-            throw new \moodle_exception('errorcoursenotfound', 'block_coursesync');
-        }
-
+        $course = sync_access::course($courseid);
         // Our own permissions first, so a misconfigured sync account is told
         // which one it lacks rather than about enrolment.
         $context = \context_course::instance($course->id);
-        require_capability('block/coursesync:sync', $context);
         require_capability('block/coursesync:exportgrades', $context);
         self::validate_context($context);
 

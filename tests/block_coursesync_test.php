@@ -227,16 +227,28 @@ final class block_coursesync_test extends advanced_testcase {
     }
 
     /**
-     * Both capabilities are declared and have a language string.
+     * Every capability in db/access.php is installed and has its own language string.
+     *
+     * The list is read from the file, so a capability added later is covered without touching this test. The string
+     * is looked up directly: get_capability_string() falls back to the capability's name, so it cannot fail.
      */
     #[CoversNothing]
     public function test_capabilities_are_defined(): void {
         $this->resetAfterTest();
 
-        foreach (['block/coursesync:addinstance', 'block/coursesync:configure', 'block/coursesync:sync'] as $capability) {
-            $info = get_capability_info($capability);
-            $this->assertNotEmpty($info, "Capability {$capability} is not defined.");
-            $this->assertNotEmpty(get_capability_string($capability));
+        $capabilities = [];
+        require(__DIR__ . '/../db/access.php');
+
+        $this->assertNotEmpty($capabilities);
+
+        foreach (array_keys($capabilities) as $capability) {
+            $this->assertNotEmpty(get_capability_info($capability), "Capability {$capability} is not defined.");
+
+            $key = substr($capability, strlen('block/'));
+            $this->assertTrue(
+                get_string_manager()->string_exists($key, 'block_coursesync'),
+                "Capability {$capability} has no language string '{$key}'."
+            );
         }
     }
 

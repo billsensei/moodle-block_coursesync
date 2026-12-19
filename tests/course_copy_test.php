@@ -437,6 +437,49 @@ final class course_copy_test extends advanced_testcase {
     }
 
     /**
+     * A failure after the course was made removes it again, so a retry is not met by "short name taken".
+     */
+    public function test_a_failure_after_the_course_exists_removes_it(): void {
+        global $DB;
+
+        $courses = $DB->count_records('course');
+
+        $result = course_copy::create(
+            $this->instanceid,
+            (int) $this->start->id,
+            'SRC',
+            (int) $this->start->category,
+            '',
+            'HALF',
+            $this->source_site(),
+            static function (\stdClass $course): void {
+                throw new \moodle_exception('generalexceptionmessage', 'error', '', 'forced');
+            }
+        );
+
+        $this->assertFalse($result->success);
+        $this->assertSame('errorcopyfailed', $result->errorkey);
+        $this->assertSame($courses, $DB->count_records('course'));
+        $this->assertFalse($DB->record_exists('course', ['shortname' => 'HALF']));
+        $this->assertDebuggingCalled();
+
+        // The same short name is free again.
+        $this->assertTrue($this->copy('HALF')->success);
+    }
+
+    /**
+     * A source that does not give its sections still gives a course, and the person is told.
+     */
+    public function test_missing_sections_are_reported(): void {
+        $this->broken = ['block_coursesync_get_sections' => 'invalidrecord'];
+
+        $result = $this->copy();
+
+        $this->assertTrue($result->success, (string) $result->errorkey);
+        $this->assertContains('copycoursenosections', $result->notes);
+    }
+
+    /**
      * A source course that cannot be found makes no course.
      */
     public function test_an_unknown_source_course_makes_nothing(): void {

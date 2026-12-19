@@ -243,7 +243,9 @@ final class resource_files_test extends advanced_testcase {
 
         $this->setUser($this->getDataGenerator()->create_user());
 
-        $this->expectException(\required_capability_exception::class);
+        // Reported as one that does not exist, so ids cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('erroractivitynotfound', 'block_coursesync'));
         get_activity_file::execute($resource->cmid, 'content', 0, '/', 'handbook.txt', 0, 1024);
     }
 

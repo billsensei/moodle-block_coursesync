@@ -460,7 +460,9 @@ final class section_content_test extends advanced_testcase {
         $section = self::section($this->source, 2);
         $this->setUser($this->getDataGenerator()->create_user());
 
-        $this->expectException(\required_capability_exception::class);
+        // Reported as one that does not exist, so ids cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorcoursenotfound', 'block_coursesync'));
         get_section_file::execute((int) $this->source->id, (int) $section->id, '/', 'notes.txt', 0, 100);
     }
 

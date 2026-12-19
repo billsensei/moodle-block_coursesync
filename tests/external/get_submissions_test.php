@@ -387,8 +387,9 @@ final class get_submissions_test extends advanced_testcase {
         role_assign($roleid, $user->id, $coursecontext->id);
         $this->setUser($user);
 
-        $this->expectException(\required_capability_exception::class);
-        $this->expectExceptionMessage(get_string('coursesync:sync', 'block_coursesync'));
+        // Reported as a course that does not exist, so it cannot be probed for.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorcoursenotfound', 'block_coursesync'));
         get_submissions::execute($this->course->id, [$assign->cmid]);
     }
 

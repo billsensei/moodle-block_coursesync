@@ -6241,3 +6241,43 @@ Same release: `#[CoversNothing]` on `prepare_page_test`, which the plain `phpcs 
 ("goes nowhere") needs a test that pins it, and a privacy audit finding in the same sweep (two undeclared schedule columns) was left
 alone on purpose.
 
+
+## Phase 134 - Functions told a token which courses exist (unreleased, after v1.43.1-beta), 2026-12-19
+
+Found reviewing the source-site web service functions against moodle-web-services. `get_course` and `get_course_settings` already
+answered a course the account may not sync exactly as one that does not exist, and said why in comments. Eleven others did not:
+`get_grades`, `get_quiz_attempts`, `get_marks`, `get_submissions`, `get_sections`, `get_section_file`, `get_modified_activities`
+(unknown id gave "not found", real but unsynced id gave a permission error) and `get_activity`, `get_activity_file`,
+`get_mark_file`, `get_submission_file` (same, by activity id). A token scoped to one category could therefore map which course and
+activity ids exist elsewhere. Fix: one place, `classes/local/sync_access.php` (`course()`, `activity()`), used by all of them;
+`marks::require_export` and `submissions::require_export` take it too (with `erroractivitynotfound` for the file functions, which
+start from an activity id). The export-permission check (`exportgrades` etc.) is unchanged: it runs only after the account is known
+to hold sync in that course, so it reveals nothing. The admin on/off switch is still checked before anything else.
+Tests: seven expectations changed from `required_capability_exception` to the not-found message; new
+`tests/local/sync_access_test.php` (unsynced course/activity gives the same message as a missing one, deleted-in-progress too).
+Trap: a first edit put the activity check before `require_export`, which would have answered "no such activity" ahead of the
+admin switch for an unsynced account and so broken "a site that does not share marks answers every caller alike"; the checks go
+through `require_export` only. Trap 2: the Docker web containers bind 192.168.56.10, which is absent on this host after a reboot,
+so `compose up` fails for web-*; a scratchpad override with `ports: !reset []` starts them for PHPUnit (no Behat/browser).
+
+
+## Phase 135 - A failed copy left a half-made course (unreleased, after Phase 134), 2026-12-19
+
+Found scanning copy-course (`course_copy::create`, shipped v1.41.0-beta) against the moodle-field-lessons index. Everything after
+`create_course()` (enrolling the creator, format options, summary and files, general section, the new block) ran with no cleanup:
+a throw there left a course with no block, and a retry was refused with "short name taken", so the teacher had to delete it by hand.
+The existing "a failing source makes nothing" test only covered failures before the course exists. Fix: the post-create steps run in
+a try/catch that calls `delete_course($course, false)` and returns the new failure `errorcopyfailed` (a debugging line keeps the
+cause for developers). Test seam: an optional `$aftercreate` callable on `create()`, as `syncer::run()` has `$beforerun`; the new
+test throws from it, asserts the course count is unchanged and that the same short name copies afterwards. Mutant check: removing
+the `delete_course()` call makes the test fail ("4 identical to 3").
+Two silent gaps got notes: a source that gives no sections now says so (`copycoursenosections`), and an unclean first sync of a
+copied course says the announcements setting was not applied (`copycoursenewsitems`, shown by the in-page path only: a queued copy
+runs in the task, which has no page to show it on; the history row is what the teacher sees there).
+Gates: PHPUnit 961 on 5.0-5.3 (--fail-on-warning), phpcs and phplint clean. Not run: Behat, GitHub CI, MariaDB.
+Trap: `moodle-plugin-ci phpcs | tail` hid a lang-file ordering warning (`errorcopyfailed` must sit in alphabetical order); read the
+whole output. Trap 2: `moodle-plugin-ci phpdoc` exited 1 from Phase 134's `marks::require_export` and
+`submissions::require_export` (they had no `@param string $notfound`); fixed the same day, phpdoc now exits 0. Its output was a
+list of every file with no messages when the CI database was down, so start `coursesync-ci-db` first.
+Also added: `test_capabilities_are_defined` now reads `db/access.php` and checks every capability's lang string directly
+(`get_capability_string()` falls back to the name, so the old assertion could not fail); a renamed string makes it fail.

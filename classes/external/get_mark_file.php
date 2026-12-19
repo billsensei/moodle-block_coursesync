@@ -130,7 +130,7 @@ class get_mark_file extends external_api {
             throw new \moodle_exception('erroractivitynotfound', 'block_coursesync');
         }
 
-        $course = marks::require_export((int) $cm->course);
+        $course = marks::require_export((int) $cm->course, 'erroractivitynotfound');
         self::validate_context(\context_course::instance($course->id));
 
         if ($named) {
