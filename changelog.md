@@ -8,9 +8,13 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
-## Unreleased (after v1.43.1-beta)
+## v1.43.2-beta (build 2026122001, 2026-12-20)
 
 ### Fixed
+
+- **The privacy registry describes two things it left out or understated:** the notifications an automatic sync sends, and that a
+  pull writes assignment submissions, files, marks and comments into activities, not only quiz attempts. Text only; what is
+  stored, exported and deleted is unchanged.
 
 - **An automatic sync can no longer be saved by someone its first run would stop on.** A manager who was not enrolled in the course
   could switch one on and was told it was saved; it then stopped, saying they were "no longer enrolled". The page now says so

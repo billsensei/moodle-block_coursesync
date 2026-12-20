@@ -434,6 +434,7 @@ final class provider_test extends provider_testcase {
         $this->assertContains('block_coursesync_mark', $tables);
         $this->assertContains('core_grades', $tables);
         $this->assertContains('mod', $tables);
+        $this->assertContains('core_message', $tables);
         $this->assertContains('othersite', $tables);
         $this->assertContains('sourcesite', $tables);
     }

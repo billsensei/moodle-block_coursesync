@@ -40,6 +40,8 @@ Entries so far:
 - **Phase 136** — walkthrough of HEAD on Moodle 5.3: ten problems found.
 - **Phase 137** — three of them fixed: unenrolled scheduler, setup code course,
   history wording.
+- **Phase 138** — privacy registry text: messaging link, and what pulls write.
+- **Phase 139** — v1.43.2-beta: the fixes of phases 134-138.
 
 ---
 
@@ -6327,3 +6329,22 @@ stopped this way still say "no longer enrolled". Two new strings without a versi
 | Forcing a failed ping in Behat with web services off: the HTTP 403 calls `debugging()`, which fails the step | Switch the Course Sync service off; the source answers with a clean error |
 | The 5.0 PHPUnit run segfaulted once part-way | Re-run it; the second run finished |
 | The four sites mount the same plugin folder | Do not reverse source files while another site is running tests |
+
+## Phase 138 - Privacy registry text (unreleased, after Phase 137), 2026-12-20
+
+A privacy audit found no data that is stored and not exported or erased. Two descriptions were short: `add_plugintype_link('mod')`
+spoke only of quiz attempts, and the notifications from `schedule::send()` had no `core_message` link. Both fixed; the metadata
+test asserts the link. Left as is: a queued pull holds the ticked students in the asking teacher's job row until the run ends.
+Core's `test_table_coverage` is site-wide and was not run.
+
+## P138.1 Be cautious of these when testing
+
+| Trap | What to do |
+|---|---|
+| `--filter block_coursesync` on core's privacy `provider_test.php` runs only the per-component tests | Do not call it a full compliance run |
+
+## Phase 139 - v1.43.2-beta (build 2026122001), 2026-12-20
+
+A patch release of phases 134-138. No schema change and no upgrade step; the bump makes sites reload the new strings, so the
+cache-purge warnings in phases 137 and 138 end here.
+

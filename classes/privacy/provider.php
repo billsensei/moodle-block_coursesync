@@ -186,9 +186,12 @@ class provider implements
         // Pulled grades are written into the gradebook, which reports them.
         $collection->add_subsystem_link('core_grades', [], 'privacy:metadata:core_grades');
 
-        // Quiz attempts brought across are ordinary attempts in the quiz,
-        // which reports and deletes them.
+        // What a pull brings across (quiz attempts, assignment submissions and their files, marks and comments) is
+        // written into the activity, whose own provider reports and deletes it.
         $collection->add_plugintype_link('mod', [], 'privacy:metadata:mod');
+
+        // An automatic sync tells its teacher what it did, and the administrators when it has to stop.
+        $collection->add_subsystem_link('core_message', [], 'privacy:metadata:core_message');
 
         // When this site is the source and grade sharing is on, students'
         // grades leave it for the site that asks.
