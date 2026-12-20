@@ -7,6 +7,14 @@ only. The full running history is in [changelog.md](changelog.md).
 
 ### Fixed
 
+- **An automatic sync can no longer be saved by someone its first run would stop on.** A manager who was not enrolled in the course
+  could switch one on and was told it was saved; it then stopped, saying they were "no longer enrolled". The page now says so
+  and refuses the save. It can still be switched off.
+- **The course in a setup code is kept when the first connection test fails.** Once the other site answers "Test connection",
+  the course is mapped without pasting the code again.
+- **A sync where nothing failed no longer says that activities failed.** Automatic syncs, and syncs with something left
+  unticked, showed that message in the history.
+
 - **A course or activity the sync account may not sync is reported as one that does not exist** by every source-site function, not
   only `block_coursesync_get_course` and `block_coursesync_get_course_settings`. Before, a token limited to one course or
   category got "not found" for an id that does not exist but a permission error for one that does, so it could be used to find

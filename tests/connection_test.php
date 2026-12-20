@@ -17,6 +17,9 @@
 namespace block_coursesync;
 
 use advanced_testcase;
+use core\http_client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -332,6 +335,45 @@ final class connection_test extends advanced_testcase {
             'REMOTE1',
             course_result::success(42, 'REMOTE1', 'Remote Source Course', true, 3)
         );
+    }
+
+    /**
+     * A course waiting for the first good test is kept, replaces any other mapping, and is mapped once the site answers.
+     */
+    public function test_pending_course_is_mapped_once_the_site_answers(): void {
+        $this->resetAfterTest();
+
+        connection::set_url(self::INSTANCE, 7, 'https://source.example.edu');
+        connection::set_token(self::INSTANCE, 'abcdef0123456789abcdef0123456789');
+        connection::set_remote_course(self::INSTANCE, 'OLD', course_result::success(41, 'OLD', 'Old Course', true, 1));
+
+        // No course in the code, or the one already mapped: nothing changes.
+        connection::set_pending_course(self::INSTANCE, '');
+        connection::set_pending_course(self::INSTANCE, 'OLD');
+        $this->assertTrue(connection::is_mapped(connection::get(self::INSTANCE)));
+        $this->assertNull(connection::map_pending_course(self::INSTANCE));
+
+        connection::set_pending_course(self::INSTANCE, 'REMOTE1');
+        $record = connection::get(self::INSTANCE);
+        $this->assertSame('REMOTE1', $record->remotecourseref);
+        $this->assertFalse(connection::is_mapped($record));
+        $this->assertNull($record->remotecoursename);
+
+        // The site still will not say: the course stays waiting.
+        $failed = connection::map_pending_course(self::INSTANCE, new http_client(['mock' => new MockHandler([
+            new Response(500),
+        ])]));
+        $this->assertFalse($failed->success);
+        $this->assertDebuggingCalled();
+        $this->assertSame('REMOTE1', connection::get(self::INSTANCE)->remotecourseref);
+
+        $mapped = connection::map_pending_course(self::INSTANCE, new http_client(['mock' => new MockHandler([
+            new Response(200, [], json_encode(['id' => 42, 'shortname' => 'REMOTE1', 'fullname' => 'Remote Source Course'])),
+        ])]));
+        $this->assertTrue($mapped->success);
+        $record = connection::get(self::INSTANCE);
+        $this->assertSame(42, (int) $record->remotecourseid);
+        $this->assertTrue(connection::is_mapped($record));
     }
 
     /**

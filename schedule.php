@@ -64,6 +64,15 @@ $PAGE->navbar->add(get_string('scheduletitle', 'block_coursesync'));
 
 $allowed = schedule::site_allows();
 
+// Every run is checked as the person who saved the schedule, so ask the same question of them before saving.
+$problem = schedule::problem((object) ['userid' => $USER->id, 'blockinstanceid' => $instanceid, 'courseid' => $course->id]);
+$refusal = null;
+
+if ($problem !== null) {
+    $key = $problem === 'schedulestopenrol' ? 'scheduleneedsenrolment' : $problem;
+    $refusal = get_string($key, 'block_coursesync');
+}
+
 // Saved before any output, so the redirect is clean.
 if ($allowed && $frequency !== '' && data_submitted()) {
     require_sesskey();
@@ -74,6 +83,11 @@ if ($allowed && $frequency !== '' && data_submitted()) {
     }
 
     if (isset(schedule::FREQUENCIES[$frequency]) && connection::is_mapped(connection::get($instanceid))) {
+        // Saving what the first run would stop on would only look as if it worked.
+        if ($refusal !== null) {
+            redirect($pageurl, $refusal, null, \core\output\notification::NOTIFY_ERROR);
+        }
+
         schedule::enable($instanceid, (int) $course->id, (int) $USER->id, $frequency);
         redirect($pageurl, get_string('schedulesaved', 'block_coursesync'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
@@ -122,6 +136,10 @@ if ($current && $current->status === schedule::STATUS_ACTIVE) {
     }
 
     echo html_writer::tag('table', html_writer::tag('tbody', $table), ['class' => 'table table-sm w-auto']);
+}
+
+if ($refusal !== null) {
+    echo $OUTPUT->notification($refusal, 'warning', false);
 }
 
 $selected = $current && $current->status === schedule::STATUS_ACTIVE ? $current->frequency : 'off';

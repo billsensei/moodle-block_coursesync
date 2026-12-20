@@ -37,6 +37,9 @@ Entries so far:
   category-scoped tokens, per-type permission checks, streamed file transfer,
   a run lock, replace keeping local set-up, crash-proof runs, the block form,
   outgoing-request hardening, and tidy-up.
+- **Phase 136** — walkthrough of HEAD on Moodle 5.3: ten problems found.
+- **Phase 137** — three of them fixed: unenrolled scheduler, setup code course,
+  history wording.
 
 ---
 
@@ -6281,3 +6284,46 @@ whole output. Trap 2: `moodle-plugin-ci phpdoc` exited 1 from Phase 134's `marks
 list of every file with no messages when the CI database was down, so start `coursesync-ci-db` first.
 Also added: `test_capabilities_are_defined` now reads `db/access.php` and checks every capability's lang string directly
 (`get_capability_string()` falls back to the name, so the old assertion could not fail); a renamed string makes it fail.
+
+## Phase 136 - Walkthrough of HEAD on Moodle 5.3 (no code change), 2026-12-20
+
+Full report with screenshots, outside the repo: `~/cs-pro/walkthroughs/block_coursesync/WALKTHROUGH-2026-12-20.md`.
+Ten problems found, all open. The two that matter most: an automatic sync saved by a manager who is not enrolled stops on
+its first run (`schedule::problem()` wants an active enrolment, the page does not check it on save); and a setup code loses
+its course when the first ping fails (`setup.php` redirects before saving it). Also `table-secondary` is unreadable in dark
+mode, and `badge bg-secondary` is white on light grey. An automatic run never moves
+the last synced time, and the history blames that on failed activities.
+
+## P136.1 Be cautious of these when testing
+
+| Trap | What to do |
+|---|---|
+| Fixes committed without a version bump | Check deployment by a file or its content, not the version |
+| Background runs stay in the page | Run cron once first on a fresh site |
+| Element screenshots of a tall `#region-main` came out cut | Take full-page shots |
+| Login filled before the page settled failed now and then | Wait for the page before filling |
+
+## Phase 137 - Three walkthrough findings fixed (unreleased, after Phase 136), 2026-12-20
+
+1. `schedule.php` now asks `schedule::problem()` about the person saving, so the page refuses what the run would stop on.
+2. `setup.php` keeps the code's course (`connection::set_pending_course()`) when the first ping fails, and the re-test maps it
+   (`map_pending_course()`).
+3. `history.php` and `sync.php` use `synclastsyncheldnofail` when nothing failed. No schema change: the run row does not say
+   whether it was automatic, so the sentence covers both cases.
+
+The three new Behat scenarios fail with the source changes reversed and pass with them.
+`sync_choose_page.feature` pins the result-page wording (fails with `sync.php` reversed).
+
+Checked: PHPUnit 962 on 5.0-5.3; Behat for the touched and neighbouring features only (automatic_sync, setup_code,
+setup_wizard, sync_now, course_mapping, full_flow, sync_choose_page) on 5.0-5.3; phplint, phpcs, phpdoc, validate,
+savepoints, grunt. Not run: the rest of Behat, GitHub CI, MariaDB, a re-shoot on the walkthrough sites.
+Choice made: saving is refused; letting an unenrolled manager's run go ahead was the other option. Schedules already
+stopped this way still say "no longer enrolled". Two new strings without a version bump: purge caches until one ships.
+
+## P137.1 Be cautious of these when testing
+
+| Trap | What to do |
+|---|---|
+| Forcing a failed ping in Behat with web services off: the HTTP 403 calls `debugging()`, which fails the step | Switch the Course Sync service off; the source answers with a clean error |
+| The 5.0 PHPUnit run segfaulted once part-way | Re-run it; the second run finished |
+| The four sites mount the same plugin folder | Do not reverse source files while another site is running tests |

@@ -702,8 +702,8 @@ if ($result->success) {
     echo $OUTPUT->notification(
         $result->lastsyncupdated
             ? get_string('synclastsyncmoved', 'block_coursesync')
-            : get_string('synclastsyncheld', 'block_coursesync'),
-        $result->lastsyncupdated ? 'info' : 'warning',
+            : get_string($result->is_clean() ? 'synclastsyncheldnofail' : 'synclastsyncheld', 'block_coursesync'),
+        $result->is_clean() ? 'info' : 'warning',
         false
     );
 }

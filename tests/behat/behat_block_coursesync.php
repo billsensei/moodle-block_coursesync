@@ -669,6 +669,18 @@ class behat_block_coursesync extends behat_base {
     }
 
     /**
+     * Switch this site's Course Sync web service on or off, as a source that cannot be asked yet.
+     *
+     * @Given /^the Course Sync service is switched (?P<state>on|off)$/
+     * @param string $state
+     */
+    public function the_course_sync_service_is_switched(string $state) {
+        global $DB;
+
+        $DB->set_field('external_services', 'enabled', $state === 'on' ? 1 : 0, ['shortname' => 'block_coursesync']);
+    }
+
+    /**
      * Type a setup code for this site into the setup wizard's code field.
      *
      * The code is built the way the source site's "Prepare this site as a source" page builds it, from the token

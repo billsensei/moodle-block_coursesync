@@ -61,6 +61,25 @@ Feature: Automatic sync
     And I run all adhoc tasks
     And I am on the "C1" "block_coursesync > History" page
     Then I should see "Queued notes"
+    And I should see "Nothing failed: an automatic sync"
+    And I should not see "The activities that failed"
+
+  Scenario: Someone the run would stop on cannot switch it on
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | manager1 | Manny     | Ger      | manager1@example.com |
+    And the following "system role assigns" exist:
+      | user     | role    |
+      | manager1 | manager |
+    And I log out
+    When I am on the "C1" "block_coursesync > Sync" page logged in as "manager1"
+    And I follow "Automatic sync"
+    Then I should see "you are not enrolled in this course"
+    When I set the field "How often" to "Every hour"
+    And I press "Save"
+    Then I should see "You cannot switch on an automatic sync here."
+    And I should not see "The automatic sync was saved."
+    And I should not see "Runs as"
 
   Scenario: Switching it off
     When I am on the "C1" "block_coursesync > Sync" page

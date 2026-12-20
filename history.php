@@ -194,9 +194,15 @@ if ($runs === []) {
             $body .= html_writer::tag('p', get_string('historynothing', 'block_coursesync'));
         }
 
-        $body .= html_writer::tag('p', $run->lastsyncmoved
-            ? get_string('synclastsyncmoved', 'block_coursesync')
-            : get_string('synclastsyncheld', 'block_coursesync'), ['class' => 'small text-muted']);
+        // A run can leave the time where it was with nothing wrong: an automatic one, or one with items left unticked.
+        $heldkey = $run->status === history::STATUS_FAILED || $run->failedcount > 0
+            ? 'synclastsyncheld'
+            : 'synclastsyncheldnofail';
+        $body .= html_writer::tag(
+            'p',
+            get_string($run->lastsyncmoved ? 'synclastsyncmoved' : $heldkey, 'block_coursesync'),
+            ['class' => 'small text-muted']
+        );
 
         echo html_writer::tag(
             'details',

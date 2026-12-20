@@ -137,6 +137,8 @@ if ($data = $codeform->get_data()) {
 
         if (!$ping->success) {
             connection::record_failure($instanceid, $ping->errorkey);
+            // The course is in the code and nowhere else the person can see: keep it for the re-test.
+            connection::set_pending_course($instanceid, $decoded->course);
             redirect(new moodle_url($pageurl, ['step' => 3]));
         }
 
@@ -229,6 +231,18 @@ if ($step === 3 && $test) {
 
         if ($result->success) {
             connection::record_success($instanceid, $result->sitename, $result->release);
+            $mapped = connection::map_pending_course($instanceid);
+
+            if ($mapped !== null) {
+                redirect(
+                    new moodle_url($pageurl, ['step' => 3]),
+                    $mapped->get_message(),
+                    null,
+                    $mapped->success
+                        ? \core\output\notification::NOTIFY_SUCCESS
+                        : \core\output\notification::NOTIFY_WARNING
+                );
+            }
         } else {
             connection::record_failure($instanceid, $result->errorkey);
         }

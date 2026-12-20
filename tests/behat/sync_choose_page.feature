@@ -41,6 +41,8 @@ Feature: The Choose what to copy page groups activities by whether they can be c
     And I set the field "Brand new page" to ""
     And I press "Copy the ticked activities"
     Then I should see "Existing week page"
+    # Something was left unticked, so the time stays put, and that is not a failure.
+    And I should see "Nothing failed: an automatic sync, or a sync with something left unticked"
 
   @javascript
   Scenario: New activities are grouped first and pre-ticked, already-here activities after and unticked

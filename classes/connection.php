@@ -17,6 +17,7 @@
 namespace block_coursesync;
 
 use core\encryption;
+use core\http_client;
 
 /**
  * Reads and writes the connection record for a block instance.
@@ -277,6 +278,54 @@ class connection {
         $record->timemodified = time();
 
         $DB->update_record('block_coursesync_connection', $record);
+    }
+
+    /**
+     * Keep the course a setup code named when the site could not be asked about it yet.
+     *
+     * Nothing is mapped until map_pending_course() has resolved it. A mapping to another course is dropped, so the
+     * connection never shows one course while waiting for another.
+     *
+     * @param int $blockinstanceid
+     * @param string $courseref the course the code named; empty for none
+     * @return void
+     */
+    public static function set_pending_course(int $blockinstanceid, string $courseref): void {
+        global $DB;
+
+        $record = self::get($blockinstanceid);
+        $courseref = \core_text::substr(trim($courseref), 0, 255);
+
+        if ($record === null || $courseref === '' || $record->remotecourseref === $courseref) {
+            return;
+        }
+
+        self::clear_remote_course($blockinstanceid);
+        $DB->set_field('block_coursesync_connection', 'remotecourseref', $courseref, ['id' => $record->id]);
+    }
+
+    /**
+     * Map the course kept by set_pending_course(), once the site answers.
+     *
+     * @param int $blockinstanceid
+     * @param http_client|null $client injected only by tests
+     * @return course_result|null what the site said, or null when no course was waiting
+     */
+    public static function map_pending_course(int $blockinstanceid, ?http_client $client = null): ?course_result {
+        $record = self::get($blockinstanceid);
+        $token = self::get_token($blockinstanceid);
+
+        if ($record === null || $token === null || !empty($record->remotecourseid) || empty($record->remotecourseref)) {
+            return null;
+        }
+
+        $resolved = remote_client::resolve_course($record->remoteurl, $token, $record->remotecourseref, $client);
+
+        if ($resolved->success) {
+            self::set_remote_course($blockinstanceid, $record->remotecourseref, $resolved);
+        }
+
+        return $resolved;
     }
 
     /**

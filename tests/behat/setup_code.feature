@@ -30,6 +30,16 @@ Feature: Course Sync setup by one code
     Then I should see "Mapped to Source course (SRC) on the other site."
     And I should see "Choose the course on the other site"
 
+  Scenario: The course in a code survives a first test that fails
+    Given the Course Sync service is switched off
+    And I am on the "C1" "block_coursesync > Setup" page logged in as "teacher1"
+    When I enter a Course Sync setup code for this site and course "SRC"
+    And I press "Use this code"
+    Then I should not see "Mapped to Source course"
+    Given the Course Sync service is switched on
+    When I follow "Test the connection"
+    Then I should see "Mapped to Source course (SRC) on the other site."
+
   Scenario: A code without a course connects and asks for the course
     Given I am on the "C1" "block_coursesync > Setup" page logged in as "teacher1"
     When I enter a Course Sync setup code for this site and course ""
