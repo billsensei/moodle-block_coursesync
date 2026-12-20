@@ -6348,3 +6348,29 @@ Core's `test_table_coverage` is site-wide and was not run.
 A patch release of phases 134-138. No schema change and no upgrade step; the bump makes sites reload the new strings, so the
 cache-purge warnings in phases 137 and 138 end here.
 
+
+## Phase 140 - Marketplace package and release walkthrough for v1.43.2-beta, 2026-12-20
+
+No plugin code changed. Both sets of files are outside the repository, under `cs-pro/walkthroughs/block_coursesync/`.
+
+- `marketplace-v1.43.2-beta/`: listing.txt, listing.md, 10 screenshots, the ZIP of the tag. Not submitted. The ZIP still
+  carries the three docs/ PDFs, which describe v1.36, and `.github/`.
+- `WALKTHROUGH-2026-12-20-v1.43.2.md` (PDF in `pdf/`, scripts in `tool2/`): 106 screenshots on two new 5.3 sites
+  (Compose project `cswalk2`, stopped). The three fixes of phase 137 behaved as described.
+
+Open after it: dark mode, a choose-page section row on a striped line stays near-white; white badges on light grey; sideways
+scroll and colliding columns at phone width; "Sync now" left in some texts; internal type names in result and history tables;
+"Mapped to ..." shown twice after a setup code; "Manage the Connections" plural; "1 activities modified since".
+
+Not walked: Moodle 5.0-5.2, most of the 23 activity types, keyboard and screen reader use. `tool2/all.sh` was edited after
+the run and has not been run in that form.
+
+## P140.1 Be cautious of these when testing
+
+| Trap | What to do |
+|---|---|
+| Colour modes are off on a new 5.3 site, so "dark" screenshots come out light | Set `theme_boost/enablecolourmodes` first |
+| With cron never run, background syncs run inside the page | Run `admin/cli/cron.php` before the background steps |
+| The default blocked hosts and ports refuse the test source; restoring them breaks later shots | Restore last, and check any shot taken after |
+| A screenshot script that parks the mouse over the page leaves a row or button hovered | Rule out hover before calling a colour a defect |
+| A snapshot of settings written again on a second run saves the changed values | Write it once, or restore to the known defaults |
