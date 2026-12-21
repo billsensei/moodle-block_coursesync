@@ -44,6 +44,7 @@ Entries so far:
 - **Phase 139** — v1.43.2-beta: the fixes of phases 134-138.
 - **Phase 140** — Marketplace package and release walkthrough for v1.43.2-beta (no plugin code).
 - **Phase 141** — v1.44.0-beta: a day and a time of day for automatic syncs.
+- **Phase 142** — walk-through PDFs rebuilt for v1.44.0-beta (set-up guide now leads with the quick way).
 
 ---
 
@@ -6420,3 +6421,32 @@ the walkthrough PDFs (they still describe the old page).
 | An old row is only an old row if the new columns are NULL | Drop the columns, insert, run the step, and assert `runtime` is NULL |
 | "Runs once after downtime" passes if `tick()` is only called once | Call it again and count the jobs |
 | A Behat scenario that waits for the wall clock | Assert the saved page, not the firing; firing is in PHPUnit with a frozen clock |
+
+## Phase 142 - Walk-through PDFs rebuilt for v1.44.0-beta (docs only), 2026-12-21
+
+The builder in `~/cs-pro/walkthroughs` last ran for v1.38.0-beta. Six releases changed what the guides describe, so this was a
+rewrite of the text and new pictures, not a version bump. No plugin code changed.
+
+- **Set-up guide** (37 pages, 51 pictures): Part 2 is now *Prepare this site as a source* and ends with a setup code; Part 3
+  pastes the code (step 3.3) and runs the checklist (3.5); new Part 5 for *Run syncs in the background* and *Allow automatic
+  syncs*; the by-hand source steps (the two roles, the token) are Appendix A (steps A.1-A.8) and typing the address, token and
+  course is Appendix B. Part 4 now gives the *Course Sync submission puller* role (v1.42) first. Part 6 has a row for a refused
+  setup code.
+- **Teacher guide** (21 pages, 31 pictures): new Part 5 - Automatic sync with a day and time, and Copy a whole course; the
+  "Nothing happens on its own" line is qualified.
+- New scripts: `tool/part6.js` (phases src, dst, sched, settings), `quick.sh`, `sites/schedprep.php`; `all.sh` ends with it.
+- Also: `FEATURES.pdf` (one page) updated to v1.44.0. PDFs copied to `docs/SETUP_WALKTHROUGH.pdf` and `TEACHER_WALKTHROUGH.pdf`.
+
+**Traps hit.**
+- The old wizard script failed at once: since v1.41 wizard step 1 has a second form, so `#id_submitbutton` matches two buttons.
+- `passwordunmask`: the setup code field must be opened with `[data-passwordunmask="edit"]` before it can be filled.
+- A helper `q(selector)` that took one argument silently ignored `{ hasText }`, so a wait matched two chips.
+- The first sync page picture is only 111 px tall; the buttons are the whole point, so it is kept small on purpose.
+- The checklist on a test site shows a *Warning* for "switches meant for test sites"; the text says so.
+- The link on the settings page is "See whether this site is set up as Course Sync needs", not what I first wrote from memory:
+  every UI name in the new text was checked against `lang/en/block_coursesync.php`.
+
+**Checked.** No SLICED lines; every picture used; 0 images too wide; every bolded plugin label found in the language file; the
+set-up and teacher text read from screenshots of the HTML (there is no PDF rasteriser here, so page breaks were not looked at).
+**Not done.** `docs/TEACHER_SETUP.pdf` is not made by this builder and is still deleted in the working tree; the two copies the
+README mentions in `~/cs-pro/` no longer exist and were not recreated. Moodle 5.0, 5.2 and 5.3 look not walked (pictures are 5.1).
