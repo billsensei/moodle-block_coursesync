@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Switch a course's automatic sync on or off, and say how often it runs.
+ * Switch a course's automatic sync on or off, and say how often it runs, and for daily and weekly on what day and at what time.
  *
  * @package    block_coursesync
  * @copyright  2026 Bill White
@@ -33,6 +33,8 @@ require_login();
 $instanceid = required_param('instanceid', PARAM_INT);
 $courseid = required_param('courseid', PARAM_INT);
 $frequency = optional_param('frequency', '', PARAM_ALPHA);
+$runday = optional_param('runday', 1, PARAM_INT);
+$runtime = optional_param('runtime', 180, PARAM_INT);
 
 $course = get_course($courseid);
 require_login($course);
@@ -82,13 +84,27 @@ if ($allowed && $frequency !== '' && data_submitted()) {
         redirect($pageurl, get_string('schedulesavedoff', 'block_coursesync'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
 
+    // A day or time that is not one of the choices is never saved as if it were.
+    if ($runday < 0 || $runday > 6 || $runtime < 0 || $runtime >= DAYSECS / MINSECS) {
+        redirect($pageurl, get_string('schedulebadtime', 'block_coursesync'), null, \core\output\notification::NOTIFY_ERROR);
+    }
+
     if (isset(schedule::FREQUENCIES[$frequency]) && connection::is_mapped(connection::get($instanceid))) {
         // Saving what the first run would stop on would only look as if it worked.
         if ($refusal !== null) {
             redirect($pageurl, $refusal, null, \core\output\notification::NOTIFY_ERROR);
         }
 
-        schedule::enable($instanceid, (int) $course->id, (int) $USER->id, $frequency);
+        // The day and time are in the time zone of the person saving, who is the one it runs as.
+        schedule::enable(
+            $instanceid,
+            (int) $course->id,
+            (int) $USER->id,
+            $frequency,
+            $runtime,
+            $runday,
+            core_date::get_user_timezone($USER)
+        );
         redirect($pageurl, get_string('schedulesaved', 'block_coursesync'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
 }
@@ -127,7 +143,11 @@ if ($current && $current->status === schedule::STATUS_ACTIVE) {
             get_string('schedulelastrun', 'block_coursesync'),
             $current->lastrun ? userdate($current->lastrun) : get_string('schedulenever', 'block_coursesync'),
         ],
-        [get_string('schedulenextrun', 'block_coursesync'), userdate(max($next, time()))],
+        [
+            get_string('schedulenextrun', 'block_coursesync'),
+            userdate(max($next, time()), '', schedule::has_set_time($current) ? $current->timezone : 99)
+                . (schedule::has_set_time($current) ? ' (' . core_date::get_localised_timezone($current->timezone) . ')' : ''),
+        ],
     ];
     $table = '';
 
@@ -143,6 +163,27 @@ if ($refusal !== null) {
 }
 
 $selected = $current && $current->status === schedule::STATUS_ACTIVE ? $current->frequency : 'off';
+$hasset = $current && schedule::has_set_time($current);
+
+if ($current && $current->status === schedule::STATUS_ACTIVE && $selected !== 'hourly' && !$hasset) {
+    echo $OUTPUT->notification(get_string('scheduleoldtimetable', 'block_coursesync'), 'info', false);
+}
+
+$weekdays = [];
+
+foreach (\core_calendar\type_factory::get_calendar_instance()->get_weekdays() as $index => $weekday) {
+    $weekdays[$index] = $weekday['fullname'];
+}
+
+// A time of day every quarter of an hour: the task that starts the runs is itself run every 15 minutes.
+$times = [];
+
+for ($minutes = 0; $minutes < DAYSECS / MINSECS; $minutes += 15) {
+    $times[$minutes] = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+}
+
+$savedday = $hasset && isset($current->runday) ? (int) $current->runday : 1;
+$savedtime = $hasset ? (int) $current->runtime : 180;
 $options = [
     'off' => get_string('scheduleoff', 'block_coursesync'),
     'hourly' => get_string('schedulehourly', 'block_coursesync'),
@@ -154,6 +195,13 @@ echo html_writer::start_tag('form', ['method' => 'post', 'action' => $pageurl->o
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
 echo html_writer::tag('label', get_string('schedulefrequency', 'block_coursesync'), ['for' => 'id_frequency', 'class' => 'me-2']);
 echo html_writer::select($options, 'frequency', $selected, false, ['id' => 'id_frequency', 'class' => 'me-2']);
+echo html_writer::tag('label', get_string('schedulerunday', 'block_coursesync'), ['for' => 'id_runday', 'class' => 'me-2']);
+echo html_writer::select($weekdays, 'runday', $savedday, false, ['id' => 'id_runday', 'class' => 'me-2']);
+echo html_writer::tag('label', get_string('schedulerunat', 'block_coursesync'), ['for' => 'id_runtime', 'class' => 'me-2']);
+echo html_writer::select($times, 'runtime', $savedtime, false, ['id' => 'id_runtime', 'class' => 'me-2']);
+echo html_writer::tag('p', get_string('scheduletimehelp', 'block_coursesync', core_date::get_localised_timezone(
+    core_date::get_user_timezone($USER)
+)), ['class' => 'form-text text-muted mt-2']);
 echo html_writer::tag('button', get_string('schedulesave', 'block_coursesync'), ['type' => 'submit', 'class' => 'btn btn-primary']);
 echo html_writer::end_tag('form');
 echo html_writer::link($syncurl, get_string('synctitle', 'block_coursesync'), ['class' => 'btn btn-secondary']);

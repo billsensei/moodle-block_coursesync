@@ -103,20 +103,28 @@ if ($confirm && connection::is_mapped($record) && job::available()) {
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('synctitle', 'block_coursesync'));
 
-// Where a whole course of the source is copied into a new one, for those who may.
+// Buttons for the two things that start from here, when they apply: copying a whole course of the source into a new
+// one, for those who may; and switching on an automatic sync, when the site allows one and the person may configure.
+$buttons = [];
+
 if (course_copy::can_start($coursecontext)) {
-    echo html_writer::tag('p', html_writer::link(
+    $buttons[] = html_writer::link(
         new moodle_url('/blocks/coursesync/copycourse.php', ['instanceid' => $instanceid, 'courseid' => $courseid]),
-        get_string('copycourse', 'block_coursesync')
-    ));
+        get_string('copycourse', 'block_coursesync'),
+        ['class' => 'btn btn-secondary']
+    );
 }
 
-// Where an automatic sync is switched on, when the site allows one and the person may.
 if (schedule::site_allows() && has_capability('block/coursesync:configure', $coursecontext)) {
-    echo html_writer::tag('p', html_writer::link(
+    $buttons[] = html_writer::link(
         new moodle_url('/blocks/coursesync/schedule.php', ['instanceid' => $instanceid, 'courseid' => $courseid]),
-        get_string('scheduletitle', 'block_coursesync')
-    ));
+        get_string('scheduletitle', 'block_coursesync'),
+        ['class' => 'btn btn-secondary']
+    );
+}
+
+if ($buttons) {
+    echo html_writer::div(implode('', $buttons), 'd-flex flex-wrap gap-2 mb-3');
 }
 
 if (!connection::is_mapped($record)) {

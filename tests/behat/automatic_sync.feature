@@ -89,3 +89,26 @@ Feature: Automatic sync
     And I set the field "How often" to "Off"
     And I press "Save"
     Then I should see "The automatic sync was switched off."
+
+  Scenario: Choosing a day and a time of day
+    When I am on the "C1" "block_coursesync > Sync" page
+    And I follow "Automatic sync"
+    And I set the following fields to these values:
+      | How often                     | Every week |
+      | Day of the week (weekly only) | Monday     |
+      | Time of day                   | 03:15      |
+    And I press "Save"
+    Then I should see "The automatic sync was saved."
+    And I should see "Monday" in the "Next run" "table_row"
+    And I should see "3:15 AM" in the "Next run" "table_row"
+    And the field "How often" matches value "Every week"
+    And the field "Day of the week (weekly only)" matches value "Monday"
+    And the field "Time of day" matches value "03:15"
+    And I should see "The time of day is in your time zone"
+
+    When I set the following fields to these values:
+      | How often   | Every day |
+      | Time of day | 00:00     |
+    And I press "Save"
+    Then I should see "12:00 AM" in the "Next run" "table_row"
+    And the field "Time of day" matches value "00:00"

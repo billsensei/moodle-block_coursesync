@@ -42,6 +42,8 @@ Entries so far:
   history wording.
 - **Phase 138** — privacy registry text: messaging link, and what pulls write.
 - **Phase 139** — v1.43.2-beta: the fixes of phases 134-138.
+- **Phase 140** — Marketplace package and release walkthrough for v1.43.2-beta (no plugin code).
+- **Phase 141** — v1.44.0-beta: a day and a time of day for automatic syncs.
 
 ---
 
@@ -6374,3 +6376,47 @@ the run and has not been run in that form.
 | The default blocked hosts and ports refuse the test source; restoring them breaks later shots | Restore last, and check any shot taken after |
 | A screenshot script that parks the mouse over the page leaves a row or button hovered | Rule out hover before calling a colour a defect |
 | A snapshot of settings written again on a second run saves the changed values | Write it once, or restore to the known defaults |
+
+## Phase 141 - A day and a time of day for automatic syncs (v1.44.0-beta, build 2026122101, not committed), 2026-12-21
+
+**Asked for:** "every Monday at 3:00AM, or every night at 12:00AM, or whenever they choose". Automatic syncs (phase 127) only had
+hourly, daily and weekly, counted from the last run.
+
+**Design (after the advisor).** Store the next run, do not derive it from `lastrun + interval`. New columns on
+`block_coursesync_schedule`: `runday` (0 = Sunday), `runtime` (minutes after midnight), `timezone` (a name, nullable: XMLDB
+rejects `DEFAULT=""` on a NOT NULL char) and `nextrun`. `schedule::next_occurrence()` works on the calendar in the zone
+(`DateTimeImmutable`, `modify('+N day')` then `setTime()`), never `+ DAYSECS`. `enable()` sets the first `nextrun` to the next
+occurrence, so a schedule saved on Thursday for Monday 03:00 does not run for a time already past; `tick()` sets the next one from
+*now*, so three days of downtime give one run. A row with `runtime` NULL (every row from before, and every hourly one) keeps the
+interval-since-`lastrun` code path untouched, so the 46 old schedule tests double as the regression proof. The zone is the
+saving teacher's, stored as a name (a profile change later must not move a saved schedule). The time choices are every 15
+minutes because the scheduled task is.
+
+**Traps hit.**
+- `(object) [...] + $fixed` is a TypeError (the cast binds first): `(object) ([...] + $fixed)`. 24 tests failed at once.
+- PHP resolves a time that happens twice (01:30 on 2026-10-25 in London) to the *second* one (GMT), not the first, as I had
+  assumed and written into a test. It does not matter for the schedule (once it has run, `after` is that moment and the next
+  is tomorrow's), but the test and the docblock had to say "once", not "the first time".
+- Behat shows the time as `3:15 AM`, with no leading zero; the first scenario looked for `03:15 AM`.
+- Export of a privacy row gave `'1'`, not `1`, from the database: cast in `export_schedule()`.
+- The test class helper named `at()` is a phpmd "short method name" violation; `time_at()`.
+- phpcs: copying the licence header with `sed -n 1,16p` brought a blank line, so two blank lines before `namespace`.
+- After the version bump, PHPUnit init had to be re-run on all four sites; and the host-only IP 192.168.56.10 was gone after a
+  restart (web containers would not start until `sudo ip addr add 192.168.56.10/24 dev eth1`).
+
+**Mutants (all killed).** `<=` to `<` in `is_due()`; the next run worked from the old `nextrun` instead of now; the first run
+set to now instead of the next occurrence; the day added as 86,400 seconds instead of on the calendar.
+
+**Checked.** PHPUnit 988 with `--fail-on-warning` on 5.0, 5.1, 5.2 and 5.3 (5 skipped, 1 on 5.3, as before). Behat: see CHANGES.
+phplint, phpcs `--max-warnings 0`, phpdoc, validate, savepoints, mustache, grunt with moodle-plugin-ci 4.x (`ci-latest`) on the
+5.1 CI copy, which was identical to the repo afterwards. **Not run:** GitHub CI, MariaDB, a real cron run at the chosen time,
+the walkthrough PDFs (they still describe the old page).
+
+## P141.1 Be cautious of these when testing
+
+| Trap | What to do |
+|---|---|
+| A test of a clock change in a zone with no clock change (Asia/Tokyo) proves nothing | Use Europe/London, 2026-03-29 and 2026-10-25 |
+| An old row is only an old row if the new columns are NULL | Drop the columns, insert, run the step, and assert `runtime` is NULL |
+| "Runs once after downtime" passes if `tick()` is only called once | Call it again and count the jobs |
+| A Behat scenario that waits for the wall clock | Assert the saved page, not the firing; firing is in PHPUnit with a frozen clock |

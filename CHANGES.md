@@ -3,32 +3,29 @@
 What is new or changed in the current version of Course Sync (`block_coursesync`)
 only. The full running history is in [changelog.md](changelog.md).
 
-## v1.43.2-beta (build 2026122001, 2026-12-20)
+## v1.44.0-beta (build 2026122101, 2026-12-21)
 
-### Fixed
+### Added
 
-- **The privacy registry describes two things it left out or understated:** the notifications an automatic sync sends, and that a
-  pull writes assignment submissions, files, marks and comments into activities, not only quiz attempts. Text only; what is
-  stored, exported and deleted is unchanged.
-
-- **An automatic sync can no longer be saved by someone its first run would stop on.** A manager who was not enrolled in the course
-  could switch one on and was told it was saved; it then stopped, saying they were "no longer enrolled". The page now says so
-  and refuses the save. It can still be switched off.
-- **The course in a setup code is kept when the first connection test fails.** Once the other site answers "Test connection",
-  the course is mapped without pasting the code again.
-- **A sync where nothing failed no longer says that activities failed.** Automatic syncs, and syncs with something left
-  unticked, showed that message in the history.
-
-- **A course or activity the sync account may not sync is reported as one that does not exist** by every source-site function, not
-  only `block_coursesync_get_course` and `block_coursesync_get_course_settings`. Before, a token limited to one course or
-  category got "not found" for an id that does not exist but a permission error for one that does, so it could be used to find
-  which course and activity ids exist elsewhere on the site. The export permissions (grades, submissions, marks) are still named
-  in their errors once the account holds the sync permission in that course.
-
-- **A copy of a whole course that fails part-way no longer leaves a half-made course.** Anything that went wrong after the new course
-  was created (its settings, description files, general section or block) now removes the course again and says so, so the same short
-  name can be tried again. Two quiet gaps now say something: a source that gives no sections, and an unclean first sync that left the
-  source's announcements setting unapplied (shown when the copy runs on the page; a queued copy shows it in the sync history).
-- Tests: the capability test now checks every capability in `db/access.php` for its language string, and two new tests cover the
-  copy cleanup and the missing-sections note. No change to what the plugin does apart from the items above.
-- Docs: `@param` added to the `require_export()` docblocks (`moodle-plugin-ci phpdoc` passes).
+- **An automatic sync can run on a day and at a time you choose.** On the **Automatic sync** page, **Every day** and **Every week**
+  now have a **Time of day** (every quarter of an hour) and, for a weekly one, a **Day of the week**: every Monday at 03:00,
+  every night at 00:00, or any other. The time is in the time zone of the teacher who saves the page, which the page shows,
+  and the **Next run** line shows the date, time and zone. **Every hour** has no time of day, as before.
+- **It keeps the same hour on the clock when the clocks change.** The next time is worked out on the calendar in that zone, not by
+  adding 24 hours, so a 03:00 run is still at 03:00 the day after the clocks go forward or back.
+- **The first run is the next time the day and time comes round,** not one already past today: saved on Thursday afternoon for
+  Monday at 03:00, nothing runs until Monday.
+- **After a stop it runs once.** If the site or its cron was down at the chosen time, the run is started when it is back, and the
+  next one is the next chosen time, not one run for each time it missed.
+- A run still starts at the first check of the scheduled task after the chosen time (that task runs every 15 minutes), and still
+  copies only what is new.
+- **"Copy a whole course" and "Automatic sync" are buttons** on the sync page, side by side above the sync form, instead of plain links.
+- An automatic sync saved before this version has no time set: it keeps running a day or a week after its last run, and the page
+  says so, until it is saved again with a day and time.
+- The privacy registry and a personal-data export now include the day, time, time zone and next run of an automatic sync.
+- Database: four columns on `block_coursesync_schedule` (`runday`, `runtime`, `timezone`, `nextrun`), added by an upgrade step
+  that leaves existing schedules as they were.
+- Tests: `tests/schedule_time_test.php` (next time by day, week and zone; clock changes in Europe/London in March and October;
+  a skipped and a repeated hour; a first run not set in the past; a long stop runs once; a held-back run keeps its place; a day,
+  time or zone that is not one is refused; an old schedule keeps its timetable), the upgrade test, the privacy export, and a
+  Behat scenario that picks a day and a time.

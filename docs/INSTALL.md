@@ -173,7 +173,8 @@ your source site uses its own custom web service, add `block_coursesync_get_cour
 `block_coursesync_get_course_file` to it.
 
 **Automatic syncs (destination, optional).** *Allow automatic syncs*, in the same settings page, is off by default. With it
-on, a teacher who may configure the block can ask for a sync every hour, day (the default) or week. The scheduled task
+on, a teacher who may configure the block can ask for a sync every hour, every day or every week, and for a day or week at
+a day of the week and a time of day they choose (in their own time zone, to the quarter hour). The scheduled task
 *Course Sync: queue the automatic syncs that are due* runs every 15 minutes and only queues; the run is a background job,
 so Moodle's cron must be running. Runs copy new activities only and are made as the teacher who last saved the schedule,
 whose enrolment and permission are checked on every run. A schedule that cannot go on stops and the site administrators

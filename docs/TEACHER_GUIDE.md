@@ -326,6 +326,17 @@ shown: the button **Look at what is left to pull** opens the preview again, whic
 If your administrator has allowed **Automatic syncs** and you may configure the block, the sync page has an **Automatic
 sync** link. There you choose **Every hour**, **Every day** or **Every week**, or **Off**, and save.
 
+- **Every day** and **Every week** run at a time you choose: set **Time of day** (every quarter of an hour), and for a
+  weekly sync the **Day of the week**. For example, every Monday at 03:00, or every night at 00:00. **Every hour** has no
+  time of day.
+- The time is in **your** time zone, shown under the form, and the **Next run** line shows when it will next be started.
+  It keeps the same hour on the clock when the clocks change. The first run is the next time that day and time comes
+  round, not one already past today.
+- It starts within about 15 minutes after the chosen time (the site checks every 15 minutes), and needs Moodle's cron.
+  If the site was down at that time, it runs once when it is back, not once for every time it missed.
+- A schedule saved before you could choose a time keeps running a day or a week after its last run, until you save it
+  again with a day and time.
+
 - It copies only what is **new**: not in the course in any form. It never replaces, updates or links anything.
 - Anything that changed on the other site since it was copied, that clashes with something in the course, or that
   matches an activity here by name is left for you. You get a message when something was copied, or when what is waiting

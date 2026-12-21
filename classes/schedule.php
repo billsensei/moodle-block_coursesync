@@ -74,9 +74,21 @@ class schedule {
      * @param int $courseid
      * @param int $userid the teacher whose permissions every run uses
      * @param string $frequency a key of FREQUENCIES
+     * @param int|null $runtime daily and weekly: minutes after midnight to run at; null keeps the older timetable of
+     *        running every day or week since the last run
+     * @param int|null $runday weekly: the day to run on, 0 (Sunday) to 6
+     * @param string|null $timezone the time zone the day and time are in; the teacher's own when empty
      * @return \stdClass
      */
-    public static function enable(int $blockinstanceid, int $courseid, int $userid, string $frequency): \stdClass {
+    public static function enable(
+        int $blockinstanceid,
+        int $courseid,
+        int $userid,
+        string $frequency,
+        ?int $runtime = null,
+        ?int $runday = null,
+        ?string $timezone = null
+    ): \stdClass {
         global $DB;
 
         if (!isset(self::FREQUENCIES[$frequency])) {
@@ -84,12 +96,56 @@ class schedule {
         }
 
         $now = di::get(clock::class)->time();
+        $nextrun = 0;
+
+        if ($frequency === 'hourly') {
+            // An hour has no time of day.
+            $runtime = null;
+            $runday = null;
+            $timezone = null;
+        } else if ($runtime !== null) {
+            if ($runtime < 0 || $runtime >= DAYSECS / MINSECS) {
+                throw new \coding_exception('Not a time of day: ' . $runtime);
+            }
+
+            if ($frequency === 'weekly' && ($runday === null || $runday < 0 || $runday > 6)) {
+                throw new \coding_exception('Not a day of the week: ' . var_export($runday, true));
+            }
+
+            if ($frequency === 'daily') {
+                $runday = null;
+            }
+
+            $timezone = $timezone ?: \core_date::get_user_timezone(\core_user::get_user($userid));
+
+            if (!in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+                throw new \coding_exception('Not a time zone: ' . $timezone);
+            }
+
+            // The first run is the next time that day and time comes round, not one already past today.
+            $nextrun = self::next_occurrence($frequency, $runday, $runtime, $timezone, $now);
+        } else {
+            $runday = null;
+            $timezone = null;
+        }
+
+        $fixed = [
+            'runday' => $runday,
+            'runtime' => $runtime,
+            'timezone' => $timezone,
+            'nextrun' => $nextrun,
+        ];
         $row = self::get($blockinstanceid);
 
         if ($row) {
             $row->courseid = $courseid;
             $row->userid = $userid;
             $row->frequency = $frequency;
+
+            foreach ($fixed as $name => $value) {
+                $row->$name = $value;
+            }
+
             $row->status = self::STATUS_ACTIVE;
             $row->stopreason = null;
             $row->lasterror = null;
@@ -99,7 +155,7 @@ class schedule {
             return $row;
         }
 
-        $row = (object) [
+        $row = (object) ([
             'blockinstanceid' => $blockinstanceid,
             'courseid' => $courseid,
             'userid' => $userid,
@@ -108,7 +164,7 @@ class schedule {
             'lastrun' => 0,
             'timecreated' => $now,
             'timemodified' => $now,
-        ];
+        ] + $fixed);
         $row->id = $DB->insert_record('block_coursesync_schedule', $row);
 
         return $row;
@@ -127,12 +183,58 @@ class schedule {
     }
 
     /**
+     * Does this one run at a set time of day, rather than every so often since its last run?
+     *
+     * @param \stdClass $schedule
+     * @return bool
+     */
+    public static function has_set_time(\stdClass $schedule): bool {
+        return isset($schedule->runtime) && $schedule->frequency !== 'hourly';
+    }
+
+    /**
+     * The first time after a moment that a day and time of day comes round, in a time zone.
+     *
+     * Worked out on the calendar in that zone, not by adding a day's seconds, so that it stays at the same hour on
+     * the clock when the clocks change. A time that does not exist that day (the hour skipped in spring) is run an hour
+     * later; one that happens twice (autumn) is run once.
+     *
+     * @param string $frequency daily or weekly
+     * @param int|null $runday weekly: 0 (Sunday) to 6
+     * @param int $runtime minutes after midnight
+     * @param string $timezone a time zone name
+     * @param int $after a timestamp; the answer is later than this
+     * @return int a timestamp
+     */
+    public static function next_occurrence(string $frequency, ?int $runday, int $runtime, string $timezone, int $after): int {
+        $local = (new \DateTimeImmutable('@' . $after))->setTimezone(new \DateTimeZone($timezone));
+        $hour = intdiv($runtime, 60);
+        $minute = $runtime % 60;
+
+        for ($days = 0; $days <= 7; $days++) {
+            $candidate = $local->modify('+' . $days . ' day')->setTime($hour, $minute);
+
+            if ($candidate->getTimestamp() > $after && ($frequency !== 'weekly' || (int) $candidate->format('w') === $runday)) {
+                return $candidate->getTimestamp();
+            }
+        }
+
+        throw new \coding_exception('No next time found for ' . $frequency);
+    }
+
+    /**
      * Is it time to run this one again?
      *
      * @param \stdClass $schedule
      * @return bool
      */
     public static function is_due(\stdClass $schedule): bool {
+        if (self::has_set_time($schedule)) {
+            return $schedule->status === self::STATUS_ACTIVE
+                && (int) $schedule->nextrun > 0
+                && (int) $schedule->nextrun <= di::get(clock::class)->time();
+        }
+
         $interval = self::FREQUENCIES[$schedule->frequency] ?? DAYSECS;
 
         return $schedule->status === self::STATUS_ACTIVE
@@ -148,6 +250,10 @@ class schedule {
     public static function next_run(\stdClass $schedule): int {
         if ($schedule->status !== self::STATUS_ACTIVE) {
             return 0;
+        }
+
+        if (self::has_set_time($schedule)) {
+            return (int) $schedule->nextrun;
         }
 
         return max((int) $schedule->lastrun + (self::FREQUENCIES[$schedule->frequency] ?? DAYSECS), 0);
@@ -241,6 +347,18 @@ class schedule {
                 if ($job) {
                     $now = di::get(clock::class)->time();
                     $DB->set_field('block_coursesync_schedule', 'lastrun', $now, ['id' => $schedule->id]);
+
+                    if (self::has_set_time($schedule)) {
+                        // From now, not from when it was due: after a long stop it runs once, not once for each missed time.
+                        $DB->set_field('block_coursesync_schedule', 'nextrun', self::next_occurrence(
+                            $schedule->frequency,
+                            isset($schedule->runday) ? (int) $schedule->runday : null,
+                            (int) $schedule->runtime,
+                            $schedule->timezone,
+                            $now
+                        ), ['id' => $schedule->id]);
+                    }
+
                     $queued++;
                 }
             } catch (\Throwable $e) {

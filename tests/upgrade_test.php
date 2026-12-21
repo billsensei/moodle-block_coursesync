@@ -17,6 +17,7 @@
 namespace block_coursesync;
 
 use advanced_testcase;
+use block_coursesync\schedule;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 defined('MOODLE_INTERNAL') || die();
@@ -103,6 +104,47 @@ final class upgrade_test extends advanced_testcase {
         $row = $DB->get_record('block_coursesync_schedule', ['id' => $id], '*', MUST_EXIST);
         $this->assertSame('daily', $row->frequency);
         $this->assertSame('active', $row->status);
+    }
+
+    /**
+     * The step that adds a day and time to automatic syncs leaves a schedule saved before it on its old timetable.
+     */
+    public function test_a_schedule_saved_before_the_time_columns_keeps_its_timetable(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('block_coursesync_schedule');
+        $names = ['runday', 'runtime', 'timezone', 'nextrun'];
+
+        foreach ($names as $name) {
+            $field = new \xmldb_field($name);
+
+            if ($dbman->field_exists($table, $field)) {
+                $dbman->drop_field($table, $field);
+            }
+        }
+
+        $id = $DB->insert_record('block_coursesync_schedule', (object) [
+            'blockinstanceid' => 1, 'courseid' => 1, 'userid' => 1, 'frequency' => 'weekly', 'lastrun' => 1000,
+            'timecreated' => 1, 'timemodified' => 1,
+        ]);
+
+        // The step, and then again, as a stopped upgrade could leave it.
+        $this->run_step();
+        $this->run_step();
+
+        foreach ($names as $name) {
+            $this->assertTrue($dbman->field_exists($table, new \xmldb_field($name)), $name);
+        }
+
+        $row = $DB->get_record('block_coursesync_schedule', ['id' => $id], '*', MUST_EXIST);
+        $this->assertSame('weekly', $row->frequency);
+        $this->assertNull($row->runtime);
+        $this->assertNull($row->runday);
+        $this->assertNull($row->timezone);
+        $this->assertSame(0, (int) $row->nextrun);
+        $this->assertFalse(schedule::has_set_time($row));
+        $this->assertSame(1000 + WEEKSECS, schedule::next_run($row), 'still a week after its last run');
     }
 
     /**

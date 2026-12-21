@@ -978,6 +978,14 @@ left for a person in `sync_result::$waiting`, writes no history row when nothing
 only on a copy, a flag, a changed waiting hash (`lastwaiting`) or a new failure key (`lasterror`). Tests:
 `tests/schedule_test.php` (frozen clock, `redirectMessages`), Behat `automatic_sync.feature`.
 
+**A day and a time (v1.44.0).** Daily and weekly schedules can carry `runtime` (minutes after midnight), `runday` (0 =
+Sunday, weekly only) and `timezone` (a name, the saving teacher's, kept as saved so a later profile change does not move
+it). The due time is the stored `nextrun`, worked out by `schedule::next_occurrence()` on the calendar in that zone (never
+by adding `DAYSECS`, which drifts an hour at each clock change). `enable()` sets the first `nextrun` to the next time the
+day and time comes round; `tick()` sets the following one from *now*, so a long stop gives one run, not a run per missed
+time. A row whose `runtime` is null (saved before v1.44.0, and every hourly one) uses the old interval since `lastrun`
+and `schedule::has_set_time()` is false for it. Tests: `tests/schedule_time_test.php`, `tests/upgrade_test.php`.
+
 ## Running in the background
 
 `classes/job.php` and `classes/task/run_job.php`, table `block_coursesync_job`, site setting `runinbackground`

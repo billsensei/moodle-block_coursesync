@@ -235,6 +235,10 @@
         <FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="active" SEQUENCE="false" COMMENT="active, or stopped when it cannot run any more."/>
         <FIELD NAME="stopreason" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="Why it stopped, as a language string identifier."/>
         <FIELD NAME="lastrun" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a run was last queued."/>
+        <FIELD NAME="runday" TYPE="int" LENGTH="1" NOTNULL="false" SEQUENCE="false" COMMENT="Weekly: the day it runs, 0 (Sunday) to 6. Empty when no day is set."/>
+        <FIELD NAME="runtime" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" COMMENT="Daily and weekly: minutes after midnight it runs, in the time zone. Empty for the older every-so-often timetable."/>
+        <FIELD NAME="timezone" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="The time zone the day and time are in, as it was when saved."/>
+        <FIELD NAME="nextrun" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a run is next queued, for a set day and time. 0 for the older every-so-often timetable."/>
         <FIELD NAME="lastwaiting" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="A hash of what was waiting for the teacher when they were last told, so they are told again only when it changes."/>
         <FIELD NAME="lasterror" TYPE="char" LENGTH="64" NOTNULL="false" SEQUENCE="false" COMMENT="The failure the teacher was last told about, so a source that stays down is told once."/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

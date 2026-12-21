@@ -423,5 +423,25 @@ function xmldb_block_coursesync_upgrade($oldversion) {
         upgrade_block_savepoint(true, 2026121602, 'coursesync');
     }
 
+    if ($oldversion < 2026122101) {
+        // A day and a time of day for automatic syncs (v1.44.0). A schedule saved before this has no time set and
+        // keeps running every hour, day or week since its last run, until it is saved again.
+        $table = new xmldb_table('block_coursesync_schedule');
+        $fields = [
+            new xmldb_field('runday', XMLDB_TYPE_INTEGER, '1', null, null, null, null, 'lastrun'),
+            new xmldb_field('runtime', XMLDB_TYPE_INTEGER, '4', null, null, null, null, 'runday'),
+            new xmldb_field('timezone', XMLDB_TYPE_CHAR, '100', null, null, null, null, 'runtime'),
+            new xmldb_field('nextrun', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'timezone'),
+        ];
+
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_block_savepoint(true, 2026122101, 'coursesync');
+    }
+
     return true;
 }

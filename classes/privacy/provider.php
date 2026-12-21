@@ -132,6 +132,10 @@ class provider implements
             'status' => 'privacy:metadata:schedule:status',
             'stopreason' => 'privacy:metadata:schedule:stopreason',
             'lastrun' => 'privacy:metadata:schedule:lastrun',
+            'nextrun' => 'privacy:metadata:schedule:nextrun',
+            'runday' => 'privacy:metadata:schedule:runday',
+            'runtime' => 'privacy:metadata:schedule:runtime',
+            'timezone' => 'privacy:metadata:schedule:timezone',
             'timecreated' => 'privacy:metadata:schedule:timecreated',
             'timemodified' => 'privacy:metadata:schedule:timemodified',
         ], 'privacy:metadata:schedule');
@@ -391,6 +395,10 @@ class provider implements
                 'status' => $row->status,
                 'stopreason' => $row->stopreason,
                 'lastrun' => transform::datetime($row->lastrun),
+                'nextrun' => $row->nextrun ? transform::datetime($row->nextrun) : null,
+                'runday' => isset($row->runday) ? (int) $row->runday : null,
+                'runtime' => isset($row->runtime) ? (int) $row->runtime : null,
+                'timezone' => $row->timezone,
                 'timecreated' => transform::datetime($row->timecreated),
                 'timemodified' => transform::datetime($row->timemodified),
             ];

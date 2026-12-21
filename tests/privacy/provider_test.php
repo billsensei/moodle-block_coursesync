@@ -666,7 +666,7 @@ final class provider_test extends provider_testcase {
 
         $teacher = $this->getDataGenerator()->create_user();
         $other = $this->getDataGenerator()->create_user();
-        schedule::enable($this->instanceid, (int) $this->course->id, (int) $teacher->id, 'weekly');
+        schedule::enable($this->instanceid, (int) $this->course->id, (int) $teacher->id, 'weekly', 180, 1, 'Europe/London');
 
         $contextids = provider::get_contexts_for_userid($teacher->id)->get_contextids();
         $this->assertSame([(int) $this->blockcontext->id], array_map('intval', $contextids));
@@ -679,6 +679,9 @@ final class provider_test extends provider_testcase {
         provider::export_user_data(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
         $exported = writer::with_context($this->blockcontext)->get_data([get_string('privacy:path:schedule', 'block_coursesync')]);
         $this->assertSame('weekly', $exported->schedules[0]['frequency']);
+        $this->assertSame(1, $exported->schedules[0]['runday']);
+        $this->assertSame(180, $exported->schedules[0]['runtime']);
+        $this->assertSame('Europe/London', $exported->schedules[0]['timezone']);
 
         provider::delete_data_for_user(new approved_contextlist($teacher, 'block_coursesync', [$this->blockcontext->id]));
         $this->assertSame(0, $DB->count_records('block_coursesync_schedule'));
