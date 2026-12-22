@@ -45,6 +45,7 @@ Entries so far:
 - **Phase 140** — Marketplace package and release walkthrough for v1.43.2-beta (no plugin code).
 - **Phase 141** — v1.44.0-beta: a day and a time of day for automatic syncs.
 - **Phase 142** — walk-through PDFs rebuilt for v1.44.0-beta (set-up guide now leads with the quick way).
+- **Phase 143** — Moodle Marketplace package for v1.44.0-beta; README facts corrected.
 
 ---
 
@@ -6450,3 +6451,17 @@ rewrite of the text and new pictures, not a version bump. No plugin code changed
 set-up and teacher text read from screenshots of the HTML (there is no PDF rasteriser here, so page breaks were not looked at).
 **Not done.** `docs/TEACHER_SETUP.pdf` is not made by this builder and is still deleted in the working tree; the two copies the
 README mentions in `~/cs-pro/` no longer exist and were not recreated. Moodle 5.0, 5.2 and 5.3 look not walked (pictures are 5.1).
+
+## Phase 143 - Moodle Marketplace package for v1.44.0-beta, 2026-12-22
+
+- **P143.1** The Plugins Directory is replaced by Moodle Marketplace, with its own account and rules. The official pages
+  are Confluence pages that show nothing without JavaScript: render them in the Playwright container.
+- **P143.2** Limits found: short description 270 characters, description 7,000, screenshots listed as 128-480 px wide,
+  no SVG, a free listing cannot become paid, versions uploaded by hand.
+- **P143.3** The automatic sync screenshot needs `block_coursesync/allowscheduledsync` = 1 on the demo site.
+- **P143.4** README corrected: 15 web service functions (not 13), 23 activity types (not 5), 10 tables (not 2).
+- Package: `~/cs-pro/walkthroughs/block_coursesync/marketplace-v1.44.0-beta/`. No plugin code changed.
+
+| Be cautious of these when testing |
+| --- |
+| A tag can be behind `main`: check which commit the release ZIP is built from. |

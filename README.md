@@ -38,7 +38,7 @@ sites and behaves differently at each end:
 | **Source** | Exposes the Course Sync external service. Needs web services enabled and a token issued to a sync account. |
 | **Destination** | Holds the block, stores the source's address, token and course mapping, and makes the calls. |
 
-The service contains thirteen functions, all read-only:
+The service contains fifteen functions, all read-only:
 
 | Function | Returns |
 | --- | --- |
@@ -164,8 +164,16 @@ twice.
 
 | Table | Purpose |
 | --- | --- |
-| `block_coursesync_connection` | One row per configured block instance: the remote address, the encrypted token, the mapped remote course, the result of the last connection test, and when the block last synced. |
-| `block_coursesync_run` | One row per sync run: when, who started it, what it copied, what it flagged, and the overall outcome. |
+| `block_coursesync_connection` | One row per configured block: the remote address, the encrypted token, the mapped remote course, the result of the last connection test, and when the block last synced. |
+| `block_coursesync_run` | One row per sync or pull: when, who started it, what it copied, what it flagged, and the outcome. |
+| `block_coursesync_grade` | Which grades a grade pull wrote, so a later pull can tell them from grades a teacher gave. |
+| `block_coursesync_attempt` | Which quiz attempts a pull brought across. |
+| `block_coursesync_submission` | Which assignment submissions a pull brought across. |
+| `block_coursesync_mark` | Which assignment marks and written comments a pull brought across. |
+| `block_coursesync_question` | Which questions a sync wrote into a question bank here. |
+| `block_coursesync_section` | Which section here stands for which section on the source. |
+| `block_coursesync_job` | Syncs queued to run in the background, kept for a short while. |
+| `block_coursesync_schedule` | A block's automatic sync: how often, the day and time, and the teacher it runs as. |
 
 Because the run table records who started each sync, this plugin holds personal
 data and implements a full privacy provider. It was a `null_provider` up to phase
@@ -236,13 +244,11 @@ when a type is added.
 
 ### Supported types
 
-| Type | Notes |
-| --- | --- |
-| Page | Content, description and display options |
-| URL | Address, display options and variable substitutions |
-| Label | Text only; Moodle derives the name from it |
-| Resource | Settings plus the uploaded files themselves |
-| Forum | Activity settings only — no discussions or posts |
+All 23 standard activity types: Assignment, BigBlueButton, Book, Choice, Database, External tool, Feedback,
+File, Folder, Forum, Glossary, H5P, IMS content package, Lesson, Page, Question bank, Quiz, SCORM package,
+Subsection, Text and media area, URL, Wiki and Workshop. What students or other users add to an activity
+(forum posts, wiki pages, glossary and database entries, responses) is not copied with it. See
+[docs/DEVELOPER.md](docs/DEVELOPER.md), "Known limitations", for what else stays behind.
 
 ### Files
 
