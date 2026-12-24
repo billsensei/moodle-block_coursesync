@@ -718,24 +718,22 @@ class syncer {
         foreach (array_values($activities) as $done => $activity) {
             \block_coursesync\local\progress::report($done, $total, (string) $activity->name);
 
-            // A quiz whose questions alone were chosen. Ticking the quiz as
-            // well wins: it brings the questions with it.
-            if (
-                $activity->modname === 'quiz'
-                && in_array((int) $activity->cmid, $questionsonly, true)
-                && !in_array((int) $activity->cmid, $chosen ?? [], true)
-            ) {
-                self::copy_questions_only($course, $record, $token, $activity, $result, $client);
-
-                continue;
-            }
-
             // One activity going wrong in a way nobody foresaw is reported
             // against that activity, not allowed to end the run: the rest
             // still get their turn, and the run is still written to the
             // history, with the marker held because of the failure.
             try {
-                self::sync_activity($course, $record, $token, $activity, $result, $client, $chosen, $linked, $owned, $pulled);
+                // A quiz whose questions alone were chosen. Ticking the quiz as
+                // well wins: it brings the questions with it.
+                if (
+                    $activity->modname === 'quiz'
+                    && in_array((int) $activity->cmid, $questionsonly, true)
+                    && !in_array((int) $activity->cmid, $chosen ?? [], true)
+                ) {
+                    self::copy_questions_only($course, $record, $token, $activity, $result, $client);
+                } else {
+                    self::sync_activity($course, $record, $token, $activity, $result, $client, $chosen, $linked, $owned, $pulled);
+                }
             } catch (\Throwable $e) {
                 debugging('block_coursesync: unexpected failure on remote cmid ' . $activity->cmid . ': '
                     . $e->getMessage(), DEBUG_DEVELOPER);
@@ -923,7 +921,8 @@ class syncer {
         }
 
         // The quiz's own notes, not notes_for(): the quiz's description and where it sat did not travel.
-        $result->add_questions_copied($payload->name, $payload->modname, $activity->cmid, $handler->notes($payload));
+        $notes = self::handler_notes($handler, $payload, false);
+        $result->add_questions_copied($payload->name, $payload->modname, $activity->cmid, $notes);
     }
 
     /**
@@ -1095,7 +1094,7 @@ class syncer {
                 . $activity->cmid . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
 
             // Back to how it was: the old copy, still carrying the identity.
-            self::remove_partial($cm, $payload->modname);
+            self::remove_partial((int) $cm->id, $payload->modname);
 
             if ($DB->record_exists('course_modules', ['id' => $existingcmid, 'deletioninprogress' => 0])) {
                 copy_update::set_identity($existingcmid, $idnumber);
@@ -1182,7 +1181,7 @@ class syncer {
             debugging('block_coursesync: could not copy ' . $payload->modname . ' from remote cmid '
                 . $activity->cmid . ' beside an activity already here: ' . $e->getMessage(), DEBUG_DEVELOPER);
 
-            self::remove_partial($cm, $payload->modname);
+            self::remove_partial((int) $cm->id, $payload->modname);
             $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorcreatefailed');
 
             return;
@@ -1305,7 +1304,7 @@ class syncer {
                 $activity->modname,
                 $activity->cmid,
                 $problem,
-                $handler->failure_notes($payload, $problem)
+                self::failure_notes_for($handler, $payload, $problem)
             );
 
             return null;
@@ -1330,9 +1329,12 @@ class syncer {
 
             // An activity whose files did not arrive is worse than no activity
             // at all, because the next run would see it as already synced and
-            // never fix it. Take it back out.
-            if ($cm !== null) {
-                self::remove_partial($cm, $payload->modname);
+            // never fix it. Take it back out - including one the handler threw
+            // partway through making, and so never returned.
+            $partial = (int) ($cm->id ?? $handler->created_cmid());
+
+            if ($partial > 0) {
+                self::remove_partial($partial, $payload->modname);
             }
 
             $reason = $e instanceof \moodle_exception && get_string_manager()
@@ -1345,7 +1347,7 @@ class syncer {
                 $activity->modname,
                 $activity->cmid,
                 $reason,
-                $handler->failure_notes($payload, $reason)
+                self::failure_notes_for($handler, $payload, $reason)
             );
 
             return null;
@@ -1378,32 +1380,71 @@ class syncer {
             $notes[] = ['syncfilesmissing', implode(', ', $payload->missing_files())];
         }
 
-        if ($handler->lost_scale($payload)) {
-            $notes[] = 'syncscaledropped';
-        }
+        return array_merge($notes, self::handler_notes($handler, $payload));
+    }
 
-        // Whatever this type in particular could not bring across.
-        foreach ($handler->notes($payload) as $note) {
-            $notes[] = $note;
+    /**
+     * What the handler has to say about an activity it has just copied.
+     *
+     * Asked when the activity is already here, so a failure to answer must not
+     * turn the copy into a failure. The teacher is told to check it instead.
+     *
+     * @param activity_handler $handler
+     * @param activity_payload $payload
+     * @param bool $scale whether a dropped grading scale is worth asking about
+     * @return array
+     */
+    protected static function handler_notes(activity_handler $handler, activity_payload $payload, bool $scale = true): array {
+        $notes = [];
+
+        try {
+            if ($scale && $handler->lost_scale($payload)) {
+                $notes[] = 'syncscaledropped';
+            }
+
+            // Whatever this type in particular could not bring across.
+            foreach ($handler->notes($payload) as $note) {
+                $notes[] = $note;
+            }
+        } catch (\Throwable $e) {
+            debugging('block_coursesync: could not get the notes for remote cmid ' . $payload->cmid . ': '
+                . $e->getMessage(), DEBUG_DEVELOPER);
+
+            $notes[] = 'syncnotesfailed';
         }
 
         return $notes;
     }
 
     /**
+     * What the handler can add to a refusal. It never replaces the reason.
+     *
+     * @param activity_handler $handler
+     * @param activity_payload $payload
+     * @param string $reason the language string identifier the activity failed with
+     * @return array
+     */
+    protected static function failure_notes_for(activity_handler $handler, activity_payload $payload, string $reason): array {
+        try {
+            return $handler->failure_notes($payload, $reason);
+        } catch (\Throwable $e) {
+            debugging('block_coursesync: could not explain the failure of remote cmid ' . $payload->cmid . ': '
+                . $e->getMessage(), DEBUG_DEVELOPER);
+
+            return [];
+        }
+    }
+
+    /**
      * Undo a half-finished activity.
      *
-     * @param \stdClass $cm the course module that was created
+     * @param int $cmid the course module that was created
      * @param string $modname
      * @return void
      */
-    protected static function remove_partial(\stdClass $cm, string $modname): void {
-        global $CFG;
-
-        require_once($CFG->dirroot . '/course/lib.php');
-
+    protected static function remove_partial(int $cmid, string $modname): void {
         try {
-            local\course_modules::delete((int) $cm->id);
+            local\course_modules::discard($cmid);
         } catch (\Throwable $e) {
             debugging(
                 'block_coursesync: could not clean up a failed ' . $modname . ': ' . $e->getMessage(),

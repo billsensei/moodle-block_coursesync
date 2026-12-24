@@ -728,6 +728,7 @@ $string['synclinkedsummary'] = 'Already here and now linked to the original: {$a
 $string['syncltitoolneeded'] = 'The tool it needs: {$a}.';
 $string['syncltiusestoolhere'] = 'It uses the matching external tool set up on this site, and shares only what that tool is set up to share.';
 $string['syncneedsreview'] = 'Some activities were flagged for you to look at. Nothing in this course was changed or overwritten.';
+$string['syncnotesfailed'] = 'Check this copy: Course Sync could not work out what may have been left out of it.';
 $string['syncnothingatall'] = 'There is nothing in the other course to copy.';
 $string['syncnothingnew'] = 'Everything in the other course is already here: {$a} activities, none of them new or changed. Tick any you want to copy again.';
 $string['syncnothingtodo'] = 'Nothing new to copy.';

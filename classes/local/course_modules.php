@@ -51,6 +51,61 @@ class course_modules {
     }
 
     /**
+     * Take out a course module whose creation did not finish.
+     *
+     * It may have got no further than its own row, have an instance but no
+     * section yet, or be complete. Moodle's own deletion refuses the first, so
+     * that one, and anything it fails on, is removed directly. It refuses the
+     * second too, after removing the instance, so such a module is put in a
+     * section first.
+     *
+     * @param int $cmid
+     * @return void
+     */
+    public static function discard(int $cmid): void {
+        global $CFG, $DB;
+
+        require_once($CFG->dirroot . '/course/lib.php');
+
+        $cm = $DB->get_record('course_modules', ['id' => $cmid], 'id, course, instance, section');
+
+        if ($cm && $cm->instance) {
+            try {
+                if (!$cm->section) {
+                    \course_add_cm_to_section($cm->course, $cmid, 0);
+                }
+
+                self::delete($cmid);
+            } catch (\Throwable $e) {
+                debugging(
+                    'block_coursesync: Moodle could not delete course module ' . $cmid . ': ' . $e->getMessage(),
+                    DEBUG_DEVELOPER
+                );
+            }
+        }
+
+        $left = $DB->get_record('course_modules', ['id' => $cmid], 'id, section');
+
+        if ($left) {
+            $sequence = (string) $DB->get_field('course_sections', 'sequence', ['id' => $left->section]);
+
+            if ($sequence !== '') {
+                $others = array_diff(explode(',', $sequence), [(string) $cmid]);
+                $DB->set_field('course_sections', 'sequence', implode(',', $others), ['id' => $left->section]);
+            }
+
+            $DB->delete_records('course_modules', ['id' => $cmid]);
+        }
+
+        // Also where a handler removed the row itself and left the context.
+        \context_helper::delete_instance(CONTEXT_MODULE, $cmid);
+
+        if ($cm) {
+            \rebuild_course_cache($cm->course, true);
+        }
+    }
+
+    /**
      * Move a course module to a section, before another module or to the end.
      *
      * @param \cm_info $cm the module to move, as modinfo knows it

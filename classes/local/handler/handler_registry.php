@@ -61,6 +61,28 @@ class handler_registry {
         subsection_handler::class,
     ];
 
+    /** @var string[] Activity type => handler class standing in for the shipped one, in tests only. */
+    private static array $testhandlers = [];
+
+    /**
+     * Stand another class in for a type's handler, so a test can have one that fails.
+     *
+     * @param string $modname activity type the class takes over
+     * @param string|null $classname the stand-in, or null to put the shipped handler back
+     * @return void
+     */
+    public static function replace_for_testing(string $modname, ?string $classname): void {
+        if (!PHPUNIT_TEST) {
+            throw new \coding_exception('Handlers can only be replaced in PHPUnit tests.');
+        }
+
+        if ($classname === null) {
+            unset(self::$testhandlers[$modname]);
+        } else {
+            self::$testhandlers[$modname] = $classname;
+        }
+    }
+
     /**
      * The handler for an activity type, or null if there is not one.
      *
@@ -68,6 +90,10 @@ class handler_registry {
      * @return activity_handler|null
      */
     public static function get(string $modname): ?activity_handler {
+        if (isset(self::$testhandlers[$modname])) {
+            return new self::$testhandlers[$modname]();
+        }
+
         foreach (self::HANDLERS as $classname) {
             if ($classname::get_modname() === $modname) {
                 return new $classname();

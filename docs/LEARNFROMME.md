@@ -46,6 +46,7 @@ Entries so far:
 - **Phase 141** — v1.44.0-beta: a day and a time of day for automatic syncs.
 - **Phase 142** — walk-through PDFs rebuilt for v1.44.0-beta (set-up guide now leads with the quick way).
 - **Phase 143** — Moodle Marketplace package for v1.44.0-beta; README facts corrected.
+- **Phase 144** — v1.44.1-beta: half-made activities removed; a handler failure no longer misreports a copy.
 
 ---
 
@@ -6465,3 +6466,29 @@ README mentions in `~/cs-pro/` no longer exist and were not recreated. Moodle 5.
 | Be cautious of these when testing |
 | --- |
 | A tag can be behind `main`: check which commit the release ZIP is built from. |
+
+## Phase 144 - Half-made activities and misreported failures (v1.44.1-beta, build 2026122501, not committed), 2026-12-25
+
+Found while sketching a way for other plugins to ship handlers (GitHub issue 3).
+
+- **P144.1** `create_copy()` only cleaned up when the handler had *returned* a course module. A throw inside the handler left
+  the `course_modules` row, with the sync ID number. `create_course_module()` now remembers the cmid and the syncer discards it.
+- **P144.2** `course_delete_module()` refuses a module with no instance. For one with an instance but no section it deletes the
+  instance, *then* throws `cannotdeletemodulefromsection`. `discard()` places such a module in section 0 first, and removes
+  directly whatever Moodle cannot.
+- **P144.3** The first account of this overstated the other fix: `sync_each()` already caught per activity. The real gaps were
+  `copy_questions_only()` running outside that `try`, `notes_for()` running after the copy existed (so a throw reported a copied
+  activity as failed), and `failure_notes()` able to replace the reason.
+- **P144.4** To make `page_add_instance()` throw for real in a test, send a name longer than the column (1333).
+- **P144.5** To fail anywhere else, `handler_registry::replace_for_testing()` with `tests/fixtures/faulty_page_handler.php`.
+- **P144.6** The test VM lost `192.168.56.10` again. PHPUnit only needs it for the containers to bind their ports, so
+  `ip addr add 192.168.56.10/32 dev lo` is enough and touches no real network.
+
+## P144.1 Be cautious of these when testing
+
+| Be cautious of these when testing |
+| --- |
+| A test that replaces a handler must put it back in `tearDown()`. |
+| A handler that catches and deletes only the `course_modules` row still leaves its instance rows. |
+| Stray modules left by failures before v1.44.1 are not removed by upgrading. |
+

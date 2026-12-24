@@ -160,6 +160,11 @@ class choice_handler extends activity_handler {
 }
 ```
 
+If creation throws anywhere after `create_course_module()`, the syncer takes the
+course module out again (`course_modules::discard()`), with its instance once
+`course_modules.instance` is set. Rows that do not hang off the course module are
+still the handler's to remove.
+
 **Read the module's `*_add_instance()` before writing the import half.** Many do
 not take the activity as it is stored, and the mismatch is always silent:
 

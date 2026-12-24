@@ -104,6 +104,11 @@ abstract class activity_handler {
      * create_course_module() and finish_creation() below do steps 1, 3 and 4 so
      * a handler normally only has to assemble the data for step 2.
      *
+     * If any of it throws, the syncer removes the course module that
+     * create_course_module() made, with its instance if one is recorded on it,
+     * so a handler does not need to catch for that. Rows it wrote that do not
+     * hang off the course module are still the handler's to remove.
+     *
      * @param \stdClass $course the destination course
      * @param activity_payload $payload what the source site sent
      * @param string $idnumber the ID number to stamp on the new activity, used
@@ -342,6 +347,19 @@ abstract class activity_handler {
         return null;
     }
 
+    /** @var int The course module create_course_module() last made, or 0. */
+    private int $createdcmid = 0;
+
+    /**
+     * The course module made by create_course_module(), so that one can be
+     * taken out again when the rest of the creation throws.
+     *
+     * @return int 0 when none was made
+     */
+    final public function created_cmid(): int {
+        return $this->createdcmid;
+    }
+
     /**
      * Step 1 of creation: insert the course_modules row.
      *
@@ -385,6 +403,8 @@ abstract class activity_handler {
         if (!$cmid) {
             throw new \moodle_exception('errorcreatefailed', 'block_coursesync');
         }
+
+        $this->createdcmid = (int) $cmid;
 
         return $cmid;
     }
