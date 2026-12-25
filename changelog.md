@@ -8,6 +8,16 @@ Builds before v1.3.0 predate the git history. v1.14.0 was a real build but was
 never committed on its own: its changes are in the v1.15.0 commit, so git's
 version file goes from v1.13.0 straight to v1.15.0.
 
+## v1.44.2-beta (build 2026122601, 2026-12-26)
+
+### Fixed
+
+- **An update never deletes a copy it cannot check.** Course Sync asks an activity's privacy provider whether anyone has work
+  in a copy before replacing it. If the activity has no such provider, or the provider fails, the copy is now kept and the
+  update added beside it, instead of being treated as empty. Every activity type Course Sync supports today has a working
+  provider, so nothing changes for them: this is a safeguard for types added later.
+- Tests: `tests/copy_update_data_test.php`.
+
 ## v1.44.1-beta (build 2026122501, 2026-12-25)
 
 ### Fixed

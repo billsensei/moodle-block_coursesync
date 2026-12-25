@@ -47,6 +47,7 @@ Entries so far:
 - **Phase 142** — walk-through PDFs rebuilt for v1.44.0-beta (set-up guide now leads with the quick way).
 - **Phase 143** — Moodle Marketplace package for v1.44.0-beta; README facts corrected.
 - **Phase 144** — v1.44.1-beta: half-made activities removed; a handler failure no longer misreports a copy.
+- **Phase 145** — v1.44.2-beta: a copy whose activity cannot say who has work in it is kept.
 
 ---
 
@@ -6491,4 +6492,21 @@ Found while sketching a way for other plugins to ship handlers (GitHub issue 3).
 | A test that replaces a handler must put it back in `tearDown()`. |
 | A handler that catches and deletes only the `course_modules` row still leaves its instance rows. |
 | Stray modules left by failures before v1.44.1 are not removed by upgrading. |
+
+## Phase 145 - Unknown counts as holding work (v1.44.2-beta, build 2026122601, not committed), 2026-12-26
+
+- **P145.1** `component_class_callback()` returns null, silently, for a component without the interface, so
+  `has_people_data()` read "cannot say" as "nobody" and an update could delete the copy. No shipped type was affected:
+  all 23 implement `core_userlist_provider` or `null_provider`, which a test now holds them to.
+- **P145.2** A provider that throws counts as holding data too. `handle_update()` calls this after the fresh copy exists and
+  before its `try`, so a throw there left a second, untracked copy.
+- **P145.3** Before handlers from other plugins: the new-edition and status strings say "people have work", which is not
+  known for a type that could not be asked. Reword them then.
+
+## P145.1 Be cautious of these when testing
+
+| Be cautious of these when testing |
+| --- |
+| Every core module has a provider: test "none" with a made-up component, or a `modules` row for a table such as `scale`. |
+| A fixture provider must implement every method of the interface, or PHPUnit dies with a fatal error. |
 

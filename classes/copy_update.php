@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use core_privacy\local\metadata\null_provider;
 use core_privacy\local\request\core_userlist_provider;
 use core_privacy\local\request\userlist;
 
@@ -41,7 +42,8 @@ use core_privacy\local\request\userlist;
  * "Anybody has done anything" is asked of the activity's own privacy
  * provider, the one place every activity type already declares what it
  * holds about people - so this needs nothing per type, and a type that stores
- * nothing about anyone (a page, a URL) says so there. Completion progress
+ * nothing about anyone (a page, a URL) says so there. One that cannot be
+ * asked is treated as holding something. Completion progress
  * is counted too, because it is recorded against the course module and would
  * go with it.
  *
@@ -65,15 +67,7 @@ class copy_update {
 
         // Anything the activity itself declares it holds about someone:
         // attempts, submissions, posts, answers, grades, overrides.
-        $userlist = new userlist($context, $component);
-        \core_privacy\manager::component_class_callback(
-            $component,
-            core_userlist_provider::class,
-            'get_users_in_context',
-            [$userlist]
-        );
-
-        if (count($userlist) > 0) {
+        if (self::provider_reports_people($component, $context)) {
             return true;
         }
 
@@ -119,6 +113,40 @@ class copy_update {
         }
 
         return false;
+    }
+
+    /**
+     * Does a component's privacy provider report anyone in a context, or fail to say?
+     *
+     * Deleting work is not something to do on a guess, so only two answers
+     * count as nobody: a userlist provider that lists no one, and a
+     * null_provider, which declares that nothing is stored. A component with
+     * neither, or whose provider throws, is taken to hold something.
+     *
+     * @param string $component frankenstyle name, such as mod_choice
+     * @param \context $context
+     * @return bool
+     */
+    public static function provider_reports_people(string $component, \context $context): bool {
+        $provider = \core_privacy\manager::get_provider_classname_for_component($component);
+
+        try {
+            if (is_subclass_of($provider, core_userlist_provider::class)) {
+                $userlist = new userlist($context, $component);
+                $provider::get_users_in_context($userlist);
+
+                return count($userlist) > 0;
+            }
+
+            return !is_subclass_of($provider, null_provider::class);
+        } catch (\Throwable $e) {
+            debugging(
+                'block_coursesync: could not ask ' . $component . ' who has data: ' . $e->getMessage(),
+                DEBUG_DEVELOPER
+            );
+
+            return true;
+        }
     }
 
     /** @var array<string, string[]> Module => [overrides table, column naming the instance]. */
