@@ -77,9 +77,8 @@ class course_modules {
 
                 self::delete($cmid);
             } catch (\Throwable $e) {
-                debugging(
-                    'block_coursesync: Moodle could not delete course module ' . $cmid . ': ' . $e->getMessage(),
-                    DEBUG_DEVELOPER
+                diagnostics::message(
+                    'block_coursesync: Moodle could not delete course module ' . $cmid . ': ' . $e->getMessage()
                 );
             }
         }

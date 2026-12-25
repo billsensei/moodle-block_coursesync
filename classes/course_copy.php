@@ -17,6 +17,7 @@
 namespace block_coursesync;
 
 use block_coursesync\local\course_settings;
+use block_coursesync\local\diagnostics;
 use block_coursesync\local\file_sync;
 use block_coursesync\local\section_map;
 use core\http_client;
@@ -185,14 +186,13 @@ class course_copy {
             connection::record_success($newblock, (string) $record->remotesitename, (string) $record->remoterelease);
             connection::set_remote_course($newblock, $courseref, $source);
         } catch (\Throwable $e) {
-            debugging('Copying a course failed and the new course was removed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('Copying a course failed and the new course was removed: ' . $e->getMessage());
 
             try {
                 delete_course($course, false);
             } catch (\Throwable $deletefailed) {
-                debugging(
-                    'The half-made course ' . $course->id . ' could not be removed: ' . $deletefailed->getMessage(),
-                    DEBUG_DEVELOPER
+                diagnostics::message(
+                    'The half-made course ' . $course->id . ' could not be removed: ' . $deletefailed->getMessage()
                 );
             }
 

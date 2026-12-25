@@ -49,6 +49,7 @@ Entries so far:
 - **Phase 144** — v1.44.1-beta: half-made activities removed; a handler failure no longer misreports a copy.
 - **Phase 145** — v1.44.2-beta: a copy whose activity cannot say who has work in it is kept.
 - **Phase 146** — v1.44.2-beta: leftovers from failed copies are cleared by the next sync.
+- **Phase 147** — v1.44.2-beta: assignment reopen settings, developer messages that threw, the upgrade command.
 
 ---
 
@@ -6526,4 +6527,20 @@ Found while sketching a way for other plugins to ship handlers (GitHub issue 3).
 | Be cautious of these when testing |
 | --- |
 | A test that inserts a `course_modules` row and expects `find_existing()` to find it must give it a section. |
+
+## Phase 147 - Three items left from PR #1 (v1.44.2-beta, not committed), 2026-12-26
+
+- **P147.1** `automatic` was missing from the known reopen methods on every version, since the first commit; no test
+  covered the method. A marks pull cannot open attempts on such a copy, because it writes through `mark_assign`.
+- **P147.2** With Whoops on (developer messages displayed, not CLI, AJAX, PHPUnit or Behat), `debugging()` throws
+  `Whoops\Exception\ErrorException`. Reproduced with a probe script on site A. Always use
+  `local\diagnostics::message()`; a test refuses a direct call.
+- **P147.3** `admin/cli` stays at the site root on 5.1 and later; there is no `public/admin/cli`.
+
+## P147.1 Be cautious of these when testing
+
+| Be cautious of these when testing |
+| --- |
+| PHPUnit and Behat turn Whoops off, so neither can show the throw. |
+| `http://web-a` is the Behat address: probe the `https://` one. |
 

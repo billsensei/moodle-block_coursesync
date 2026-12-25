@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use block_coursesync\local\diagnostics;
 use block_coursesync\local\progress;
 use core\http_client;
 
@@ -438,7 +439,7 @@ class job {
 
             self::run_job($job, $client);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: background job ' . $jobid . ' failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: background job ' . $jobid . ' failed: ' . $e->getMessage());
 
             if (!empty($job)) {
                 self::finish($job, self::STATUS_FAILED, 0, 'errorjobcrashed');

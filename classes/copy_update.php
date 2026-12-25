@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use block_coursesync\local\diagnostics;
 use core_privacy\local\metadata\null_provider;
 use core_privacy\local\request\core_userlist_provider;
 use core_privacy\local\request\userlist;
@@ -140,9 +141,8 @@ class copy_update {
 
             return !is_subclass_of($provider, null_provider::class);
         } catch (\Throwable $e) {
-            debugging(
-                'block_coursesync: could not ask ' . $component . ' who has data: ' . $e->getMessage(),
-                DEBUG_DEVELOPER
+            diagnostics::message(
+                'block_coursesync: could not ask ' . $component . ' who has data: ' . $e->getMessage()
             );
 
             return true;

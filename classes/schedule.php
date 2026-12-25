@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use block_coursesync\local\diagnostics;
 use core\clock;
 use core\di;
 
@@ -362,8 +363,8 @@ class schedule {
                     $queued++;
                 }
             } catch (\Throwable $e) {
-                debugging('block_coursesync: automatic sync of block ' . $schedule->blockinstanceid . ' failed: '
-                    . $e->getMessage(), DEBUG_DEVELOPER);
+                diagnostics::message('block_coursesync: automatic sync of block ' . $schedule->blockinstanceid . ' failed: '
+                    . $e->getMessage());
             }
         }
 

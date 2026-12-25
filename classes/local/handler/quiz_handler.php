@@ -17,6 +17,7 @@
 namespace block_coursesync\local\handler;
 
 use block_coursesync\activity_payload;
+use block_coursesync\local\diagnostics;
 use mod_quiz\question\display_options;
 
 /**
@@ -477,10 +478,9 @@ class quiz_handler extends activity_handler {
 
             \mod_quiz\quiz_settings::create((int) $instanceid)->get_grade_calculator()->recompute_quiz_sumgrades();
         } catch (\Throwable $e) {
-            debugging(
+            diagnostics::message(
                 'block_coursesync: quiz cmid ' . $cmid . ' was created, but rebuilding its questions failed: '
-                    . $e->getMessage(),
-                DEBUG_DEVELOPER
+                    . $e->getMessage()
             );
 
             $this->questionsyncfailed = true;

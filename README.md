@@ -88,7 +88,7 @@ both sites (`blocks/coursesync` on Moodle 5.0, which has no `public` folder),
 then run the upgrade on each:
 
 ```bash
-php public/admin/cli/upgrade.php --non-interactive   # admin/cli/upgrade.php on 5.0
+php admin/cli/upgrade.php --non-interactive
 ```
 
 ## Setting up a connection

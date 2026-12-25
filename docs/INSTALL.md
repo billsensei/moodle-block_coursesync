@@ -53,7 +53,7 @@ Copy the plugin directory to `public/blocks/coursesync` in each site's Moodle
 directory, then run the upgrade:
 
 ```bash
-php public/admin/cli/upgrade.php --non-interactive
+php admin/cli/upgrade.php --non-interactive
 ```
 
 Or install the ZIP through *Site administration → Plugins → Install plugins* on

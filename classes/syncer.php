@@ -16,6 +16,7 @@
 
 namespace block_coursesync;
 
+use block_coursesync\local\diagnostics;
 use block_coursesync\local\file_sync;
 use block_coursesync\local\section_map;
 use core\http_client;
@@ -121,8 +122,8 @@ class syncer {
 
                 local\course_modules::discard((int) $row->id);
             } catch (\Throwable $e) {
-                debugging('block_coursesync: could not remove leftover course module ' . $row->id . ': '
-                    . $e->getMessage(), DEBUG_DEVELOPER);
+                diagnostics::message('block_coursesync: could not remove leftover course module ' . $row->id . ': '
+                    . $e->getMessage());
             }
         }
     }
@@ -791,8 +792,8 @@ class syncer {
                     self::sync_activity($course, $record, $token, $activity, $result, $client, $chosen, $linked, $owned, $pulled);
                 }
             } catch (\Throwable $e) {
-                debugging('block_coursesync: unexpected failure on remote cmid ' . $activity->cmid . ': '
-                    . $e->getMessage(), DEBUG_DEVELOPER);
+                diagnostics::message('block_coursesync: unexpected failure on remote cmid ' . $activity->cmid . ': '
+                    . $e->getMessage());
 
                 $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorcreatefailed');
             }
@@ -968,8 +969,8 @@ class syncer {
         try {
             $handler->copy_questions_only($course, $payload);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not copy the questions of remote cmid ' . $activity->cmid . ': '
-                . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not copy the questions of remote cmid ' . $activity->cmid . ': '
+                . $e->getMessage());
 
             $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorcreatefailed');
 
@@ -1146,8 +1147,8 @@ class syncer {
                 local\course_modules::delete((int) $existingcmid);
             }
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not update ' . $payload->modname . ' from remote cmid '
-                . $activity->cmid . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not update ' . $payload->modname . ' from remote cmid '
+                . $activity->cmid . ': ' . $e->getMessage());
 
             // Back to how it was: the old copy, still carrying the identity.
             self::remove_partial((int) $cm->id, $payload->modname);
@@ -1234,8 +1235,8 @@ class syncer {
             );
             $name = copy_update::name_as_copy((int) $cm->id);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not copy ' . $payload->modname . ' from remote cmid '
-                . $activity->cmid . ' beside an activity already here: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not copy ' . $payload->modname . ' from remote cmid '
+                . $activity->cmid . ' beside an activity already here: ' . $e->getMessage());
 
             self::remove_partial((int) $cm->id, $payload->modname);
             $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorcreatefailed');
@@ -1298,8 +1299,8 @@ class syncer {
         try {
             $handler->update_in_place($DB->get_record('course_modules', ['id' => $existingcmid], '*', MUST_EXIST), $payload);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not update ' . $payload->modname . ' from remote cmid '
-                . $activity->cmid . ' in place: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not update ' . $payload->modname . ' from remote cmid '
+                . $activity->cmid . ' in place: ' . $e->getMessage());
 
             $result->add_failed($activity->name, $activity->modname, $activity->cmid, 'errorupdatefailed');
 
@@ -1380,8 +1381,8 @@ class syncer {
             // Anything an activity can only finish once its files are here.
             $handler->post_files($cm, $payload);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not create ' . $payload->modname . ' from remote cmid '
-                . $activity->cmid . ': ' . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not create ' . $payload->modname . ' from remote cmid '
+                . $activity->cmid . ': ' . $e->getMessage());
 
             // An activity whose files did not arrive is worse than no activity
             // at all, because the next run would see it as already synced and
@@ -1463,8 +1464,8 @@ class syncer {
                 $notes[] = $note;
             }
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not get the notes for remote cmid ' . $payload->cmid . ': '
-                . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not get the notes for remote cmid ' . $payload->cmid . ': '
+                . $e->getMessage());
 
             $notes[] = 'syncnotesfailed';
         }
@@ -1484,8 +1485,8 @@ class syncer {
         try {
             return $handler->failure_notes($payload, $reason);
         } catch (\Throwable $e) {
-            debugging('block_coursesync: could not explain the failure of remote cmid ' . $payload->cmid . ': '
-                . $e->getMessage(), DEBUG_DEVELOPER);
+            diagnostics::message('block_coursesync: could not explain the failure of remote cmid ' . $payload->cmid . ': '
+                . $e->getMessage());
 
             return [];
         }
@@ -1502,9 +1503,8 @@ class syncer {
         try {
             local\course_modules::discard($cmid);
         } catch (\Throwable $e) {
-            debugging(
-                'block_coursesync: could not clean up a failed ' . $modname . ': ' . $e->getMessage(),
-                DEBUG_DEVELOPER
+            diagnostics::message(
+                'block_coursesync: could not clean up a failed ' . $modname . ': ' . $e->getMessage()
             );
         }
     }

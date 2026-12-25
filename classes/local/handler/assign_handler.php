@@ -164,7 +164,10 @@ class assign_handler extends activity_handler {
             $data->$field = $payload->setting_int($field, $default);
         }
 
-        $data->attemptreopenmethod = self::clean_reopen_method($payload->setting('attemptreopenmethod'));
+        [$data->attemptreopenmethod, $data->maxattempts] = self::reopen_settings(
+            $payload->setting('attemptreopenmethod'),
+            (int) $data->maxattempts
+        );
         $data->grade = self::resolve_scale(
             $payload->setting_int('grade', 0),
             $payload->setting('gradescalename')
@@ -302,23 +305,32 @@ class assign_handler extends activity_handler {
     }
 
     /**
-     * Keep the reopen method to one this site recognises.
+     * The reopen method and number of attempts to give a copy.
+     *
+     * A method every version has is kept. Anything else means no further
+     * attempts: that is "none" where this site still has it, and from 5.2, which
+     * removed it, "until pass" with one attempt, as Moodle's own upgrade did.
      *
      * @param string $method what the source site sent
-     * @return string
+     * @param int $maxattempts what the source site sent
+     * @return array [the method, the number of attempts]
      */
-    protected static function clean_reopen_method(string $method): string {
-        // Moodle 5.2 dropped the "none" method; "manual" is the nearest thing there.
-        $none = defined('ASSIGN_ATTEMPT_REOPEN_METHOD_NONE')
-            ? ASSIGN_ATTEMPT_REOPEN_METHOD_NONE
-            : ASSIGN_ATTEMPT_REOPEN_METHOD_MANUAL;
+    public static function reopen_settings(string $method, int $maxattempts): array {
         $known = [
-            $none,
             ASSIGN_ATTEMPT_REOPEN_METHOD_MANUAL,
+            ASSIGN_ATTEMPT_REOPEN_METHOD_AUTOMATIC,
             ASSIGN_ATTEMPT_REOPEN_METHOD_UNTILPASS,
         ];
 
-        return in_array($method, $known, true) ? $method : $none;
+        if (in_array($method, $known, true)) {
+            return [$method, $maxattempts];
+        }
+
+        if (defined('ASSIGN_ATTEMPT_REOPEN_METHOD_NONE')) {
+            return [ASSIGN_ATTEMPT_REOPEN_METHOD_NONE, $maxattempts];
+        }
+
+        return [ASSIGN_ATTEMPT_REOPEN_METHOD_UNTILPASS, 1];
     }
 
     /**

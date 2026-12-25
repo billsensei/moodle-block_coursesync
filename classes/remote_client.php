@@ -17,6 +17,7 @@
 namespace block_coursesync;
 
 use block_coursesync\local\course_settings;
+use block_coursesync\local\diagnostics;
 use core\http_client;
 use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\ResponseInterface;
@@ -987,9 +988,8 @@ class remote_client {
         $blocked = $checked['error'];
 
         if ($blocked !== null) {
-            debugging(
-                'block_coursesync: refused to call ' . $function . ': address not permitted',
-                DEBUG_DEVELOPER
+            diagnostics::message(
+                'block_coursesync: refused to call ' . $function . ': address not permitted'
             );
 
             return ['errorkey' => $blocked, 'data' => null];
@@ -1028,10 +1028,9 @@ class remote_client {
         } catch (\Throwable $e) {
             // Guzzle wraps DNS failures, refused connections, timeouts and TLS
             // verification failures. They are all "we could not talk to it".
-            debugging(
+            diagnostics::message(
                 'block_coursesync: transport failure calling ' . $function . ': '
-                    . self::redact($e->getMessage()),
-                DEBUG_DEVELOPER
+                    . self::redact($e->getMessage())
             );
 
             return ['errorkey' => self::classify_transport_error($e), 'data' => null];
@@ -1064,7 +1063,7 @@ class remote_client {
         }
 
         if ($status !== 200) {
-            debugging("block_coursesync: {$function} got HTTP {$status}", DEBUG_DEVELOPER);
+            diagnostics::message("block_coursesync: {$function} got HTTP {$status}");
 
             return ['errorkey' => 'errorunreachable', 'data' => null];
         }
@@ -1174,7 +1173,7 @@ class remote_client {
             return $map[$errorcode];
         }
 
-        debugging('block_coursesync: unmapped remote errorcode ' . $errorcode, DEBUG_DEVELOPER);
+        diagnostics::message('block_coursesync: unmapped remote errorcode ' . $errorcode);
 
         return 'errorremoterefused';
     }
