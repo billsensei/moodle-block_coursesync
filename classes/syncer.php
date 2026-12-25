@@ -62,6 +62,9 @@ class syncer {
      * rather than making "delete it, then sync it back" depend on when cron
      * next runs.
      *
+     * A module with no section does not count either: it is what a copy that
+     * failed partway left behind (see remove_leftovers()).
+     *
      * @param int $courseid the destination course
      * @param int $remotecmid course module id on the source site
      * @return int the local course module id, or 0 if it is not here
@@ -69,11 +72,59 @@ class syncer {
     public static function find_existing(int $courseid, int $remotecmid): int {
         global $DB;
 
-        return (int) $DB->get_field('course_modules', 'id', [
-            'course' => $courseid,
-            'idnumber' => self::build_idnumber($remotecmid),
-            'deletioninprogress' => 0,
-        ], IGNORE_MISSING);
+        return (int) $DB->get_field_select(
+            'course_modules',
+            'id',
+            'course = ? AND idnumber = ? AND deletioninprogress = 0 AND section > 0',
+            [$courseid, self::build_idnumber($remotecmid)],
+            IGNORE_MISSING
+        );
+    }
+
+    /**
+     * Take out what failed copies left behind in a course before v1.44.1, or
+     * since then when PHP stopped partway through one.
+     *
+     * A leftover carries this plugin's ID number and has no section, which is
+     * how create_course_module() makes a module before it is placed. A restore
+     * also has modules without an instance for a moment, but never without a
+     * section. One that has an instance is kept if anybody has anything in it.
+     *
+     * @param int $courseid the destination course
+     * @return void
+     */
+    protected static function remove_leftovers(int $courseid): void {
+        global $DB;
+
+        $rows = $DB->get_records_select(
+            'course_modules',
+            'course = ? AND section = 0 AND deletioninprogress = 0 AND ' . $DB->sql_like('idnumber', '?'),
+            [$courseid, 'coursesync-%'],
+            'id ASC',
+            'id, module, instance, idnumber'
+        );
+
+        foreach ($rows as $row) {
+            if (!preg_match('/^coursesync-\d+$/', $row->idnumber)) {
+                continue;
+            }
+
+            try {
+                $modname = $DB->get_field('modules', 'name', ['id' => $row->module], MUST_EXIST);
+
+                if (
+                    $row->instance && $DB->record_exists($modname, ['id' => $row->instance])
+                        && copy_update::has_people_data((int) $row->id)
+                ) {
+                    continue;
+                }
+
+                local\course_modules::discard((int) $row->id);
+            } catch (\Throwable $e) {
+                debugging('block_coursesync: could not remove leftover course module ' . $row->id . ': '
+                    . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
     }
 
     /**
@@ -91,7 +142,7 @@ class syncer {
         $copies = [];
         $rows = $DB->get_records_select(
             'course_modules',
-            "course = ? AND deletioninprogress = 0 AND idnumber <> ''",
+            "course = ? AND deletioninprogress = 0 AND section > 0 AND idnumber <> ''",
             [$courseid],
             'id ASC',
             'id, idnumber'
@@ -586,6 +637,11 @@ class syncer {
 
             return self::finish($blockinstanceid, $courseid, (int) $USER->id, $timestarted, $failure);
         }
+
+        // Before anything asks what is already here. Read the course again, as
+        // removing one changes it.
+        self::remove_leftovers($courseid);
+        $course = get_course($courseid);
 
         $result = new sync_result();
         $result->since = $since;

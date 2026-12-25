@@ -11,4 +11,10 @@ only. The full running history is in [changelog.md](changelog.md).
   in a copy before replacing it. If the activity has no such provider, or the provider fails, the copy is now kept and the
   update added beside it, instead of being treated as empty. Every activity type Course Sync supports today has a working
   provider, so nothing changes for them: this is a safeguard for types added later.
-- Tests: `tests/copy_update_data_test.php`.
+- **Leftovers from failed copies are now cleared by the next sync.** A copy that failed before v1.44.1, or one PHP stopped
+  partway through, could leave a course module with no section that carried the source activity's ID number. It no longer counts
+  as a copy, so the activity is offered as new, and the next sync of that course removes it. One with anything recorded against
+  it is kept. This replaces the advice under v1.44.1 to remove these in the database. Two kinds are not removed: leftovers of
+  failed updates, which have no ID number and do not affect syncing, and an activity that failed after it was placed in a
+  section, which looks like any other copy. The idea is from adamjenkins' pull request #1.
+- Tests: `tests/copy_update_data_test.php`, `tests/syncer_failure_test.php`.

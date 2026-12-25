@@ -48,6 +48,7 @@ Entries so far:
 - **Phase 143** — Moodle Marketplace package for v1.44.0-beta; README facts corrected.
 - **Phase 144** — v1.44.1-beta: half-made activities removed; a handler failure no longer misreports a copy.
 - **Phase 145** — v1.44.2-beta: a copy whose activity cannot say who has work in it is kept.
+- **Phase 146** — v1.44.2-beta: leftovers from failed copies are cleared by the next sync.
 
 ---
 
@@ -6509,4 +6510,20 @@ Found while sketching a way for other plugins to ship handlers (GitHub issue 3).
 | --- |
 | Every core module has a provider: test "none" with a made-up component, or a `modules` row for a table such as `scale`. |
 | A fixture provider must implement every method of the interface, or PHPUnit dies with a fatal error. |
+
+## Phase 146 - Clearing old leftovers (v1.44.2-beta, not committed), 2026-12-26
+
+- **P146.1** `instance = 0` alone is not safe to delete on: restore inserts the module with `instance = 0` and keeps the
+  ID number, filling the instance in a later step. It sets `section` first, so the rule is `section = 0`. Age is no guide,
+  as `added` comes from the backup.
+- **P146.2** `find_existing()` and `existing_copies()` require a section too, so the Choose page offers the activity as new
+  without deleting anything while showing a page. Removal happens in `run_locked()`, under the block's lock.
+- **P146.3** No upgrade step: doing it at sync time also covers a run that PHP kills partway. The idea of ignoring and then
+  clearing leftovers is from adamjenkins' PR #1.
+
+## P146.1 Be cautious of these when testing
+
+| Be cautious of these when testing |
+| --- |
+| A test that inserts a `course_modules` row and expects `find_existing()` to find it must give it a section. |
 

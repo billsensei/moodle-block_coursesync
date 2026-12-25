@@ -330,4 +330,156 @@ final class syncer_failure_test extends advanced_testcase {
         $this->assertSame(1, $result->count('created'));
         $this->assertTrue($DB->record_exists('block_coursesync_run', ['id' => $result->runid]));
     }
+
+    /**
+     * A course module with no section, as a failed copy used to leave.
+     *
+     * @param array $fields what differs from an unfinished page carrying remote id 11
+     * @return int the course module id, with its context
+     */
+    protected function leftover(array $fields = []): int {
+        global $DB;
+
+        $cmid = (int) $DB->insert_record('course_modules', $fields + [
+            'course' => $this->course->id,
+            'module' => $DB->get_field('modules', 'id', ['name' => 'page']),
+            'instance' => 0,
+            'section' => 0,
+            'idnumber' => 'coursesync-11',
+            'added' => time() - WEEKSECS,
+        ]);
+        \context_module::instance($cmid);
+
+        return $cmid;
+    }
+
+    /**
+     * Give a page's instance to a module with no section, as a late failure used to.
+     *
+     * @return int
+     */
+    protected function unplaced_page(): int {
+        global $DB;
+
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $instance = $page->id;
+        $cmid = $this->leftover(['instance' => $instance]);
+        // Only the leftover holds the instance.
+        $DB->delete_records('course_modules', ['id' => $page->cmid]);
+        $DB->set_field('course_sections', 'sequence', '', ['course' => $this->course->id]);
+        \context_helper::delete_instance(CONTEXT_MODULE, $page->cmid);
+        rebuild_course_cache($this->course->id, true);
+
+        return $cmid;
+    }
+
+    /**
+     * A leftover is offered as new, and looking at the list removes nothing.
+     */
+    public function test_a_leftover_is_listed_as_new(): void {
+        global $DB;
+
+        $cmid = $this->leftover();
+        $client = new http_client(['mock' => new MockHandler([new Response(200, [], json_encode([$this->detected(11)]))])]);
+
+        $candidates = syncer::list_candidates($this->instanceid, $this->course->id, true, $client);
+
+        $this->assertCount(1, $candidates->new);
+        $this->assertCount(0, $candidates->collisions);
+        $this->assertTrue($DB->record_exists('course_modules', ['id' => $cmid]));
+    }
+
+    /**
+     * Automatic runs and runs by hand.
+     *
+     * @return array
+     */
+    public static function runs(): array {
+        return ['by hand' => [false], 'automatic' => [true]];
+    }
+
+    /**
+     * A sync removes the leftover and copies the activity.
+     *
+     * @param bool $newonly
+     */
+    #[DataProvider('runs')]
+    public function test_a_sync_replaces_a_leftover(bool $newonly): void {
+        global $DB;
+
+        $cmid = $this->leftover();
+        $client = new http_client(['mock' => new MockHandler([
+            new Response(200, [], json_encode([$this->detected(11)])),
+            new Response(200, [], '[]'),
+            $this->payload(11),
+        ])]);
+
+        $result = syncer::run($this->instanceid, $this->course->id, true, $client, null, [], false, $newonly);
+
+        $this->assertSame(1, $result->count('created'));
+        $this->assertFalse($DB->record_exists('course_modules', ['id' => $cmid]));
+        $this->assertFalse($DB->record_exists('context', ['contextlevel' => CONTEXT_MODULE, 'instanceid' => $cmid]));
+        $this->assertGreaterThan(0, syncer::find_existing($this->course->id, 11));
+    }
+
+    /**
+     * A leftover that got as far as an instance goes too, when nobody has anything in it.
+     */
+    public function test_an_unused_instance_leftover_is_removed(): void {
+        global $DB;
+
+        $cmid = $this->unplaced_page();
+
+        $result = $this->pull([$this->detected(11)], [$this->payload(11)]);
+
+        $this->assertSame(1, $result->count('created'));
+        $this->assertFalse($DB->record_exists('course_modules', ['id' => $cmid]));
+        $this->assertSame(1, $DB->count_records('page', ['course' => $this->course->id]));
+    }
+
+    /**
+     * One somebody has something in is kept, and the activity is still copied.
+     */
+    public function test_an_instance_leftover_with_work_is_kept(): void {
+        global $DB;
+
+        $cmid = $this->unplaced_page();
+        $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $DB->insert_record('course_modules_completion', (object) [
+            'coursemoduleid' => $cmid,
+            'userid' => $student->id,
+            'completionstate' => 1,
+            'timemodified' => time(),
+        ]);
+
+        $result = $this->pull([$this->detected(11)], [$this->payload(11)]);
+
+        $this->assertSame(1, $result->count('created'));
+        $this->assertTrue($DB->record_exists('course_modules', ['id' => $cmid]));
+        $this->assertNotSame($cmid, syncer::find_existing($this->course->id, 11));
+    }
+
+    /**
+     * What a sync must not take for a leftover: a restore still being made has
+     * no instance yet but has its section, and another course or another ID
+     * number is not this sync's business.
+     */
+    public function test_other_unfinished_modules_are_left_alone(): void {
+        global $DB;
+
+        $section = $DB->get_field('course_sections', 'id', ['course' => $this->course->id, 'section' => 2]);
+        $other = $this->getDataGenerator()->create_course();
+        $kept = [
+            $this->leftover(['section' => $section, 'idnumber' => 'coursesync-12']),
+            $this->leftover(['course' => $other->id]),
+            $this->leftover(['idnumber' => '']),
+            $this->leftover(['idnumber' => 'coursesync-notes']),
+        ];
+
+        $this->pull([$this->detected(11)], [$this->payload(11)]);
+
+        foreach ($kept as $cmid) {
+            $this->assertTrue($DB->record_exists('course_modules', ['id' => $cmid]), (string) $cmid);
+        }
+    }
 }
