@@ -162,12 +162,20 @@ class syncer {
      * Both times are compared as they are for the last synced marker: the
      * source's clock for the change, this site's for the run.
      *
+     * A source that sends a content hash also catches what its times miss: the
+     * hash differs from the one kept when the copy was made.
+     *
      * @param activity $activity
      * @param int $pulledat
+     * @param string $pulledfingerprint the hash kept with the copy, empty if none
      * @return bool
      */
-    protected static function changed_since(activity $activity, int $pulledat): bool {
-        return (int) $activity->timemodified > $pulledat;
+    protected static function changed_since(activity $activity, int $pulledat, string $pulledfingerprint): bool {
+        if ((int) $activity->timemodified > $pulledat) {
+            return true;
+        }
+
+        return $pulledfingerprint !== '' && $activity->fingerprint !== '' && $activity->fingerprint !== $pulledfingerprint;
     }
 
     /**
@@ -222,6 +230,7 @@ class syncer {
         $candidates = new sync_candidates();
         $candidates->since = $since;
         $pulled = history::pulled_map($blockinstanceid);
+        $fingerprints = history::fingerprint_map($blockinstanceid);
         $copies = self::existing_copies($courseid);
 
         foreach ($found->activities as $activity) {
@@ -235,7 +244,10 @@ class syncer {
 
                 if ($pulledat === null) {
                     $candidates->collisions[] = $activity;
-                } else if (self::changed_since($activity, $pulledat) && handler_registry::supports($activity->modname)) {
+                } else if (
+                    self::changed_since($activity, $pulledat, $fingerprints[(int) $activity->cmid][$existing] ?? '')
+                    && handler_registry::supports($activity->modname)
+                ) {
                     $candidates->changed[] = $activity;
 
                     if (handler_registry::get($activity->modname)->updates_in_place()) {
@@ -389,8 +401,10 @@ class syncer {
             if ($existing > 0) {
                 $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
 
+                $fingerprint = $result->pulledfingerprints[(int) $activity->cmid][$existing] ?? '';
+
                 // A clash, or a copy that has changed on the source since: for a person to decide.
-                if ($pulledat === null || self::changed_since($activity, $pulledat)) {
+                if ($pulledat === null || self::changed_since($activity, $pulledat, $fingerprint)) {
                     $result->waiting[] = (int) $activity->cmid;
                 }
 
@@ -647,6 +661,14 @@ class syncer {
         $result = new sync_result();
         $result->since = $since;
 
+        // As the source listed them, before anything is fetched: an edit made
+        // while the run is under way is then offered again, not lost.
+        $result->pulledfingerprints = history::fingerprint_map($blockinstanceid);
+
+        foreach ($found->activities as $activity) {
+            $result->fingerprints[(int) $activity->cmid] = $activity->fingerprint;
+        }
+
         // A chosen set is held to what was actually offered. An id that was not
         // on the list was not offered, so it is not acted on however it arrived
         // in the request.
@@ -882,7 +904,8 @@ class syncer {
             // is a choice like any other, and it is offered again.
             $existing = self::find_existing($course->id, $activity->cmid);
             $pulledat = $pulled[(int) $activity->cmid][$existing] ?? null;
-            $changed = $pulledat !== null && self::changed_since($activity, $pulledat);
+            $fingerprint = $result->pulledfingerprints[(int) $activity->cmid][$existing] ?? '';
+            $changed = $pulledat !== null && self::changed_since($activity, $pulledat, $fingerprint);
             $alreadyhere = $existing > 0 && !$changed;
 
             $result->add_skipped(
@@ -907,7 +930,8 @@ class syncer {
                 self::copy_beside($course, $record, $token, $activity, $existing, $result, $client);
             } else {
                 // Unchanged there, this is a fresh copy asked for anyway.
-                $recopy = !self::changed_since($activity, $pulledat);
+                $fingerprint = $result->pulledfingerprints[(int) $activity->cmid][$existing] ?? '';
+                $recopy = !self::changed_since($activity, $pulledat, $fingerprint);
                 self::handle_update($course, $record, $token, $activity, $existing, $result, $client, $recopy);
             }
 

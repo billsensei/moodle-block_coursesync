@@ -100,6 +100,7 @@ class get_modified_activities extends external_api {
                 'name' => external_util::format_string($cm->name, $context, true),
                 'idnumber' => (string) $cm->idnumber,
                 'timemodified' => (int) $timemodified,
+                'fingerprint' => get_activity::fingerprint($cm),
             ];
         }
 
@@ -162,7 +163,45 @@ class get_modified_activities extends external_api {
             }
         }
 
-        return self::with_question_times($times, $bymodname);
+        return self::with_question_times(self::with_child_times($times, $bymodname), $bymodname);
+    }
+
+    /**
+     * A book or lesson counts as changed when one of its chapters or pages was.
+     *
+     * The fingerprint catches this too, but only for a copy made since there
+     * has been one; the times also serve copies made before.
+     *
+     * @param array $times cmid => unix time
+     * @param array $bymodname modname => [instance id => cmid]
+     * @return array cmid => unix time
+     */
+    protected static function with_child_times(array $times, array $bymodname): array {
+        global $DB;
+
+        $tables = ['book' => ['book_chapters', 'bookid'], 'lesson' => ['lesson_pages', 'lessonid']];
+
+        foreach ($tables as $modname => [$table, $parent]) {
+            if (empty($bymodname[$modname])) {
+                continue;
+            }
+
+            [$insql, $params] = $DB->get_in_or_equal(array_keys($bymodname[$modname]), SQL_PARAMS_NAMED);
+            $rows = $DB->get_records_sql(
+                "SELECT {$parent}, MAX(timecreated) AS created, MAX(timemodified) AS changed
+                   FROM {{$table}}
+                  WHERE {$parent} {$insql}
+               GROUP BY {$parent}",
+                $params
+            );
+
+            foreach ($rows as $instance => $row) {
+                $cmid = $bymodname[$modname][$instance];
+                $times[$cmid] = max($times[$cmid], (int) $row->created, (int) $row->changed);
+            }
+        }
+
+        return $times;
     }
 
     /**
@@ -300,6 +339,11 @@ class get_modified_activities extends external_api {
                 'name' => new external_value(PARAM_TEXT, 'Activity name.'),
                 'idnumber' => new external_value(PARAM_RAW, 'Activity ID number, empty if it has none.'),
                 'timemodified' => new external_value(PARAM_INT, 'When the activity was last modified.'),
+                'fingerprint' => new external_value(
+                    PARAM_ALPHANUM,
+                    'Hash of the content, for types whose times do not show every change; otherwise empty.',
+                    VALUE_OPTIONAL
+                ),
             ]),
             'Activities modified after the given time, oldest first.'
         );

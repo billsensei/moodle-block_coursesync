@@ -16,6 +16,7 @@
 
 namespace block_coursesync\external;
 
+use block_coursesync\local\diagnostics;
 use block_coursesync\local\handler\handler_registry;
 use block_coursesync\local\sync_access;
 use core_external\external_api;
@@ -146,6 +147,62 @@ class get_activity extends external_api {
             'children' => $children,
             'files' => $files,
         ];
+    }
+
+    /**
+     * The types with content that can change without their own row saying so.
+     *
+     * A book's chapters, a lesson's pages, a feedback's questions and the like
+     * are saved on their own pages, which leave the activity's modified time
+     * alone - and nothing at all records that one of them was deleted. An H5P
+     * package can be edited in place, and an external tool's name and address
+     * belong to the site's tool type.
+     */
+    protected const FINGERPRINTED = ['book', 'lesson', 'feedback', 'data', 'workshop', 'quiz', 'qbank', 'h5pactivity', 'lti'];
+
+    /**
+     * A hash of what a copy of this activity would be made from.
+     *
+     * The destination keeps it with what it copied; a different one later means
+     * the content has changed. It is taken from the handler's own export, so it
+     * covers what is copied and nothing else.
+     *
+     * @param \cm_info $cm
+     * @return string empty for a type that does not need one, or that cannot be exported
+     */
+    public static function fingerprint(\cm_info $cm): string {
+        global $DB;
+
+        $handler = in_array($cm->modname, self::FINGERPRINTED, true) ? handler_registry::get($cm->modname) : null;
+
+        if ($handler === null) {
+            return '';
+        }
+
+        try {
+            $instance = $DB->get_record($cm->modname, ['id' => $cm->instance], '*', MUST_EXIST);
+            $files = [];
+
+            foreach (self::list_files(\context_module::instance($cm->id), $cm->modname, $handler->file_areas()) as $file) {
+                unset($file['timemodified']);
+                $files[] = $file;
+            }
+
+            // Files often tie on their sort order, and the database may give ties in any order.
+            usort($files, static fn(array $a, array $b): int => json_encode($a) <=> json_encode($b));
+
+            return sha1(json_encode([
+                (string) ($instance->intro ?? ''),
+                $handler->export_settings($cm, $instance),
+                $handler->listing_children($cm, $instance),
+                $files,
+            ], JSON_INVALID_UTF8_SUBSTITUTE));
+        } catch (\Throwable $e) {
+            // The listing matters more: this one is judged by its times alone.
+            diagnostics::message('block_coursesync: could not fingerprint course module ' . $cm->id . ': ' . $e->getMessage());
+
+            return '';
+        }
     }
 
     /**

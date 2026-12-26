@@ -27,6 +27,12 @@ namespace block_coursesync;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class sync_result {
+    /** @var string[] remote cmid => the content hash the source listed, before anything was fetched */
+    public array $fingerprints = [];
+
+    /** @var array remote cmid => [local cmid => the content hash kept with that copy] */
+    public array $pulledfingerprints = [];
+
     /** @var bool Whether the run got far enough to be trusted. */
     public bool $success = true;
 

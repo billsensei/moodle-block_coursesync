@@ -50,6 +50,7 @@ Entries so far:
 - **Phase 145** — v1.44.2-beta: a copy whose activity cannot say who has work in it is kept.
 - **Phase 146** — v1.44.2-beta: leftovers from failed copies are cleared by the next sync.
 - **Phase 147** — v1.44.2-beta: assignment reopen settings, developer messages that threw, the upgrade command.
+- **Phase 148** — v1.44.3-beta: edits inside an activity are offered as changes.
 
 ---
 
@@ -6543,4 +6544,22 @@ Found while sketching a way for other plugins to ship handlers (GitHub issue 3).
 | --- |
 | PHPUnit and Behat turn Whoops off, so neither can show the throw. |
 | `http://web-a` is the Behat address: probe the `https://` one. |
+
+## Phase 148 - Edits inside an activity went unnoticed (v1.44.3-beta, not committed), 2026-12-26
+
+- **P148.1** Change detection used the activity row's `timemodified`. Child content saved on its own pages leaves it alone, and
+  a deletion leaves no time at all. Reproduced for book, lesson, feedback and data before the fix.
+- **P148.2** The source now lists a `fingerprint` for the types in `get_activity::FINGERPRINTED`; history keeps it per copy.
+  A new handler whose content is saved outside its settings form must be added to that list.
+- **P148.3** Hashing the full quiz export took 1.2s and 6800 reads for ten quizzes of thirty questions. `listing_children()`
+  runs the same export with each question named by id. Measure anything added to the listing.
+- **P148.5** A first, hand-written SQL version of the quiz hash missed a hidden question and included unused categories.
+  Fingerprint from the handler's own export. Sort anything the database may return in any order (files tie on sortorder).
+- **P148.4** Copies made before have no fingerprint; only book chapters and lesson pages have times to fall back on.
+
+## P148.1 Be cautious of these when testing
+
+| Be cautious of these when testing |
+| --- |
+| Generators stamp child rows "now": backdate them, or the time fallback hides a missing fingerprint. |
 

@@ -41,6 +41,9 @@ class activity {
     /** @var int When the activity was last modified on the remote site. */
     public readonly int $timemodified;
 
+    /** @var string Hash of the content on the remote site, empty if it gave none. */
+    public readonly string $fingerprint;
+
     /**
      * Build an activity record from what the remote site reported.
      *
@@ -49,8 +52,17 @@ class activity {
      * @param string $name
      * @param string $idnumber
      * @param int $timemodified
+     * @param string $fingerprint
      */
-    public function __construct(int $cmid, string $modname, string $name, string $idnumber, int $timemodified) {
+    public function __construct(
+        int $cmid,
+        string $modname,
+        string $name,
+        string $idnumber,
+        int $timemodified,
+        string $fingerprint = ''
+    ) {
+        $this->fingerprint = $fingerprint;
         $this->cmid = $cmid;
         $this->modname = $modname;
         $this->name = $name;

@@ -76,6 +76,15 @@ class history {
             self::items_with_outcome($result, 'updated'),
             self::items_with_outcome($result, 'linked')
         );
+        // Kept with each copy, to tell later whether the source's content has changed.
+        foreach ($pulled as $key => $item) {
+            $fingerprint = $result->fingerprints[$item['remotecmid']] ?? '';
+
+            if ($fingerprint !== '') {
+                $pulled[$key]['fingerprint'] = $fingerprint;
+            }
+        }
+
         $conflicts = self::items_with_outcome($result, 'conflict');
         $others = array_merge(
             self::items_with_outcome($result, 'questions'),
@@ -332,6 +341,35 @@ class history {
         $records->close();
 
         return $map;
+    }
+
+    /**
+     * The content hash the source gave when each copy was last made.
+     *
+     * @param int $blockinstanceid
+     * @return array remote cmid => [local cmid => hash]; copies made without one are absent
+     */
+    public static function fingerprint_map(int $blockinstanceid): array {
+        global $DB;
+
+        $records = $DB->get_recordset(
+            'block_coursesync_run',
+            ['blockinstanceid' => $blockinstanceid, 'kind' => self::KIND_ACTIVITIES],
+            'timestarted DESC, id DESC',
+            'id, pulled'
+        );
+        $map = [];
+
+        foreach ($records as $record) {
+            foreach (self::decode($record->pulled) as $item) {
+                // Newest first, so the latest copy's hash stands, even when it had none.
+                $map[(int) ($item['remotecmid'] ?? 0)][(int) ($item['localcmid'] ?? 0)] ??= (string) ($item['fingerprint'] ?? '');
+            }
+        }
+
+        $records->close();
+
+        return array_map('array_filter', $map);
     }
 
     /**

@@ -186,7 +186,8 @@ class remote_client {
                 clean_param((string) $row['modname'], PARAM_PLUGIN),
                 clean_param((string) $row['name'], PARAM_TEXT),
                 clean_param((string) ($row['idnumber'] ?? ''), PARAM_TEXT),
-                clean_param($row['timemodified'] ?? 0, PARAM_INT)
+                clean_param($row['timemodified'] ?? 0, PARAM_INT),
+                clean_param((string) ($row['fingerprint'] ?? ''), PARAM_ALPHANUM)
             );
         }
 

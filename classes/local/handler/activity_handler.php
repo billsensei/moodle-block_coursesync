@@ -282,6 +282,20 @@ abstract class activity_handler {
     }
 
     /**
+     * SOURCE SIDE. The children as the listing fingerprints them.
+     *
+     * The same as export_children() unless building that is too costly for
+     * every listing; whatever stands in must change whenever the content does.
+     *
+     * @param \cm_info $cm the course module on the source site
+     * @param \stdClass $instance the row from the module's table
+     * @return array[]
+     */
+    public function listing_children(\cm_info $cm, \stdClass $instance): array {
+        return $this->export_children($cm, $instance);
+    }
+
+    /**
      * SOURCE SIDE. The child records that belong to this activity.
      *
      * Most activities are one row and have none. A book is its chapters and an

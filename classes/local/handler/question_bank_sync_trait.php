@@ -69,6 +69,29 @@ trait question_bank_sync_trait {
         return ['moodle/course:manageactivities', 'moodle/question:add'];
     }
 
+    /** @var bool Name each question by its id instead of building it, for the listing. */
+    private bool $idsonly = false;
+
+    /**
+     * SOURCE SIDE. The children with each question named, not built.
+     *
+     * An edit makes a new question id, and a hidden or deleted question drops
+     * out, so this changes whenever a full export would.
+     *
+     * @param \cm_info $cm
+     * @param \stdClass $instance
+     * @return array[]
+     */
+    public function listing_children(\cm_info $cm, \stdClass $instance): array {
+        $this->idsonly = true;
+
+        try {
+            return $this->export_children($cm, $instance);
+        } finally {
+            $this->idsonly = false;
+        }
+    }
+
     /**
      * SOURCE SIDE. Every one of the given categories, and every question in
      * a supported type in each, as a flat children list.
@@ -115,6 +138,15 @@ trait question_bank_sync_trait {
             // history - and only top-level rows, which excludes things like
             // cloze subquestions that should never be offered on their own.
             $questionids = \question_bank::get_finder()->get_questions_from_categories([(int) $category->id], '');
+
+            if ($this->idsonly) {
+                sort($questionids);
+                $children[] = ['type' => 'questionids', 'sortorder' => $order++, 'fields' => [
+                    'ids' => implode(',', $questionids),
+                ]];
+
+                continue;
+            }
 
             foreach ($questionids as $questionid) {
                 // Already carries contextid and a fully loaded ->options,

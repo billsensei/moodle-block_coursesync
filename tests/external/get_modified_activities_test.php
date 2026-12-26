@@ -167,13 +167,14 @@ final class get_modified_activities_test extends advanced_testcase {
 
         $this->assertCount(1, $result);
         $this->assertSame(
-            ['cmid', 'modname', 'name', 'idnumber', 'timemodified'],
+            ['cmid', 'modname', 'name', 'idnumber', 'timemodified', 'fingerprint'],
             array_keys($result[0])
         );
         $this->assertSame('Essay one', $result[0]['name']);
         $this->assertSame('ESSAY1', $result[0]['idnumber']);
         $this->assertSame('assign', $result[0]['modname']);
         $this->assertGreaterThan(0, $result[0]['cmid']);
+        $this->assertSame('', $result[0]['fingerprint'], 'an assignment is saved through its form, so its time is enough');
     }
 
     /**
